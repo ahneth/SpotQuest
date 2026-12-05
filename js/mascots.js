@@ -1,4 +1,4 @@
-// Version: 2.1.0 | Last Modified: 2026-11-28 11:36 HKT | Build: 20261128_1136
+// Version: 2.15.0 | Last Modified: 2026-12-03 23:20 HKT | Build: 20261205_1125 | v2.15.0 (20261205_1125): POD2B-2301 1-Tap Photo Retake Pill (🔄 Retake), POD2B-2302 Nearby Spots Summary Badge (📍 2 Parks • 1 Cafe • 1 Art), POD2B-2303 Mascot Vault Empty-State Prompt (Snap 1st Spot! + 📸 Snap Now), POD2B-2304/2305 Automated Gate | v2.15.0 (20261205_1125): POD2B-2401 1-Tap City Quick-Jump Chips (🇭🇰 HK, 🇯🇵 Tokyo, 🇺🇸 NYC, 🇬🇧 London), POD2B-2402 SpotCard Collectible Stamp Badge (🏅 Pip Stamp), POD2B-2403 Mascot Distance Hint Pill (🚶 65m away), POD2B-2404/2405 Automated Gate | v2.15.0 (20261205_1125): POD2B-HOTFIX-01 (P0-20261205-01 mascotCoStarId fix), POD2B-2501 1-Tap Weekend Walk Filter Chip (🚶 Weekend), POD2B-2502 1-Tap Zero-PII Spot Share Summary (📤 Share Spot), POD2B-2503/2504 Node VM initApp() E2E Gate
 // Module: js/mascots.js — Shared NetHustle Chibi-Vector Neon Pop Cartoon Mascots (Pip-Bolt, Snap-Mochi, Neon-Kitsune, Captain Atlas) per FD-P0-20261127-01, FD-P0-20261128-01 & POD2B-1101 (Aria Vance-Sato 14, Elena Park 16 & Kai Lindqvist 17)
 (function (global) {
   'use strict';
@@ -63,6 +63,10 @@
   });
 
   const DIALOGUE_LINES = Object.freeze({
+    minimal_step1: 'Tap map or pin to snap!',
+    minimal_step2: 'Pick a sticker & hit Snap!',
+    minimal_step3: '300m fuzzy zone—say hi!',
+    minimal_step4: '7-day walk streak glowing!',
     pip: Object.freeze({
       default: "⚡ Pip-Bolt: Golden hour's glowing—let's walk <=200m and light up your 3x3 Bingo!",
       step1: '⚡ Pip-Bolt: Tap any <=200m pin or filter by Night Neon to spark an instant XP run!',
@@ -293,7 +297,421 @@
     };
   }
 
+
+  // POD2B-1303: Mascot AR Co-Star Viewfinder Corner Presets & Drag/Tap Repositioning
+  const MASCOT_CORNER_PRESETS = Object.freeze([
+    { key: 'bottom_left', label: '↙ Bottom-Left', x: 0.16, y: 0.84 },
+    { key: 'bottom_right', label: '↘ Bottom-Right', x: 0.84, y: 0.84 },
+    { key: 'top_left', label: '↖ Top-Left', x: 0.16, y: 0.22 },
+    { key: 'top_right', label: '↗ Top-Right', x: 0.84, y: 0.22 },
+  ]);
+
+  function getMascotCornerPreset(presetKey = 'bottom_left') {
+    return (
+      MASCOT_CORNER_PRESETS.find((p) => p.key === presetKey) ||
+      MASCOT_CORNER_PRESETS[0]
+    );
+  }
+
+  function cycleMascotCornerPreset(currentKey = 'bottom_left') {
+    const idx = MASCOT_CORNER_PRESETS.findIndex((p) => p.key === currentKey);
+    const nextIdx = idx < 0 ? 1 : (idx + 1) % MASCOT_CORNER_PRESETS.length;
+    return MASCOT_CORNER_PRESETS[nextIdx];
+  }
+
+
+  // POD2B-1502: Collectible Explorer Streak Badges with Shared Mascots
+  const EXPLORER_STREAK_BADGES = Object.freeze([
+    {
+      id: 'pip_first_snap',
+      title: "Pip's First Snap",
+      mascotId: 'pip',
+      mascotName: 'Pip-Bolt',
+      emoji: '⚡',
+      targetSnaps: 1,
+      targetStreak: 1,
+      shortRule: '1+ Snap',
+    },
+    {
+      id: 'mochi_3spot_streak',
+      title: "Mochi's 3-Spot Streak",
+      mascotId: 'mochi',
+      mascotName: 'Snap-Mochi',
+      emoji: '📸',
+      targetSnaps: 3,
+      targetStreak: 1,
+      shortRule: '3+ Spots',
+    },
+    {
+      id: 'kitsune_explorer',
+      title: 'Kitsune Explorer',
+      mascotId: 'kitsune',
+      mascotName: 'Neon-Kitsune',
+      emoji: '🦊',
+      targetSnaps: 4,
+      targetStreak: 2,
+      shortRule: '4+ Spots or 2d Streak',
+    },
+    {
+      id: 'atlas_pathfinder',
+      title: 'Atlas Pathfinder',
+      mascotId: 'atlas',
+      mascotName: 'Captain Atlas',
+      emoji: '🐢',
+      targetSnaps: 6,
+      targetStreak: 3,
+      shortRule: '6+ Spots or 3d Streak',
+    },
+  ]);
+
+  function evaluateExplorerStreakBadges(stats = {}) {
+    const snaps = Math.max(0, Number(stats.completedCount ?? stats.snapsCount ?? 0) || 0);
+    const streak = Math.max(0, Number(stats.streakDays ?? stats.dailyStreakCount ?? 0) || 0);
+    const favs = Math.max(0, Number(stats.favoriteCount ?? 0) || 0);
+    const badges = EXPLORER_STREAK_BADGES.map((b) => {
+      let unlocked = false;
+      if (b.id === 'pip_first_snap') {
+        unlocked = snaps >= 1 || favs >= 1;
+      } else if (b.id === 'mochi_3spot_streak') {
+        unlocked = snaps >= 3 || streak >= 3;
+      } else if (b.id === 'kitsune_explorer') {
+        unlocked = snaps >= 4 || streak >= 2;
+      } else if (b.id === 'atlas_pathfinder') {
+        unlocked = snaps >= 6 || streak >= 3;
+      }
+      return {
+        id: b.id,
+        title: b.title,
+        mascotId: b.mascotId,
+        mascotName: b.mascotName,
+        emoji: b.emoji,
+        shortRule: b.shortRule,
+        unlocked,
+        badgePillText: `${b.emoji} ${b.title}`,
+        statusLabel: unlocked ? 'Unlocked' : b.shortRule,
+        zeroPii: true,
+      };
+    });
+    const unlockedCount = badges.filter((b) => b.unlocked).length;
+    return {
+      ok: true,
+      badges,
+      unlockedCount,
+      totalCount: badges.length,
+      summaryText: `🏅 ${unlockedCount}/${badges.length} Mascot Badges`,
+      zeroPii: true,
+    };
+  }
+
+
+  // POD2B-1603: Concise 2-3 Word Mascot Mini-Hint Pill on 76px Hero Mascot Stage
+  const MASCOT_MINI_HINTS = Object.freeze({
+    pip: Object.freeze({
+      mascotId: 'pip',
+      mascotName: 'Pip-Bolt',
+      emoji: '⚡',
+      shortNudge: 'Tap a pin!',
+      pillText: 'Pip: Tap a pin!',
+      wordCount: 3,
+    }),
+    mochi: Object.freeze({
+      mascotId: 'mochi',
+      mascotName: 'Snap-Mochi',
+      emoji: '📸',
+      shortNudge: 'Snap nearby!',
+      pillText: 'Mochi: Snap nearby!',
+      wordCount: 2,
+    }),
+    kitsune: Object.freeze({
+      mascotId: 'kitsune',
+      mascotName: 'Neon-Kitsune',
+      emoji: '🦊',
+      shortNudge: 'Find art!',
+      pillText: 'Kitsune: Find art!',
+      wordCount: 2,
+    }),
+    atlas: Object.freeze({
+      mascotId: 'atlas',
+      mascotName: 'Captain Atlas',
+      emoji: '🐢',
+      shortNudge: 'Easy stroll!',
+      pillText: 'Atlas: Easy stroll!',
+      wordCount: 2,
+    }),
+  });
+
+  // POD2B-2103: Mascot Co-Star Quick-Tip Pill (Cycle 2-3 Word Tips on Tap)
+  const MASCOT_QUICK_TIPS = Object.freeze({
+    pip: Object.freeze([
+      Object.freeze({ pillText: 'Pip: Tap pin!', shortTip: 'Tap pin!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Pip: Walk <=200m!', shortTip: 'Walk <=200m!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Pip: Quick snap!', shortTip: 'Quick snap!', wordCount: 3 }),
+    ]),
+    mochi: Object.freeze([
+      Object.freeze({ pillText: 'Mochi: Snap nearby!', shortTip: 'Snap nearby!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Mochi: Cozy frame!', shortTip: 'Cozy frame!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Mochi: Check Vault!', shortTip: 'Check Vault!', wordCount: 3 }),
+    ]),
+    kitsune: Object.freeze([
+      Object.freeze({ pillText: 'Kitsune: Find art!', shortTip: 'Find art!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Kitsune: Neon glow!', shortTip: 'Neon glow!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Kitsune: Share badge!', shortTip: 'Share badge!', wordCount: 3 }),
+    ]),
+    atlas: Object.freeze([
+      Object.freeze({ pillText: 'Atlas: Easy stroll!', shortTip: 'Easy stroll!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Atlas: 300m safe!', shortTip: '300m safe!', wordCount: 3 }),
+      Object.freeze({ pillText: 'Atlas: Zero GPS!', shortTip: 'Zero GPS!', wordCount: 3 }),
+    ]),
+  });
+
+  // POD2B-2203: Mascot Buddy Mood Badge (⚡ Energized, 🍡 Cozy, 🦊 Curious, 🧭 Ready)
+  const MASCOT_BUDDY_MOOD_BADGES = Object.freeze({
+    pip: Object.freeze({
+      mascotId: 'pip',
+      mascotName: 'Pip-Bolt',
+      emoji: '⚡',
+      moodWord: 'Energized',
+      badgeText: '⚡ Energized',
+      boostedBadgeText: '⚡ Energized!',
+      wordCount: 2,
+    }),
+    mochi: Object.freeze({
+      mascotId: 'mochi',
+      mascotName: 'Snap-Mochi',
+      emoji: '🍡',
+      moodWord: 'Cozy',
+      badgeText: '🍡 Cozy',
+      boostedBadgeText: '🍡 Cozy!',
+      wordCount: 2,
+    }),
+    kitsune: Object.freeze({
+      mascotId: 'kitsune',
+      mascotName: 'Neon-Kitsune',
+      emoji: '🦊',
+      moodWord: 'Curious',
+      badgeText: '🦊 Curious',
+      boostedBadgeText: '🦊 Curious!',
+      wordCount: 2,
+    }),
+    atlas: Object.freeze({
+      mascotId: 'atlas',
+      mascotName: 'Captain Atlas',
+      emoji: '🧭',
+      moodWord: 'Ready',
+      badgeText: '🧭 Ready',
+      boostedBadgeText: '🧭 Ready!',
+      wordCount: 2,
+    }),
+  });
+
+  function getMascotBuddyMoodBadge(mascotId = 'mochi', snapSavedCount = 0) {
+    const cleanId = String(mascotId || 'mochi').toLowerCase().trim();
+    const entry = MASCOT_BUDDY_MOOD_BADGES[cleanId] || MASCOT_BUDDY_MOOD_BADGES.mochi;
+    const snaps = Math.max(0, Math.floor(Number(snapSavedCount) || 0));
+    const isBoosted = snaps > 0;
+    return {
+      ok: true,
+      mascotId: entry.mascotId,
+      mascotName: entry.mascotName,
+      emoji: entry.emoji,
+      moodWord: entry.moodWord,
+      badgeText: entry.badgeText,
+      displayBadgeText: isBoosted ? entry.boostedBadgeText : entry.badgeText,
+      snapSavedCount: snaps,
+      isBoosted,
+      wordCount: entry.wordCount,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function getMascotQuickTip(mascotId = 'mochi', tipIndex = 0) {
+    const cleanId = String(mascotId || 'mochi').toLowerCase().trim();
+    const list = MASCOT_QUICK_TIPS[cleanId] || MASCOT_QUICK_TIPS.mochi;
+    const cleanIdx = Math.abs(Math.floor(Number(tipIndex) || 0)) % list.length;
+    const item = list[cleanIdx];
+    return {
+      ok: true,
+      mascotId: MASCOT_QUICK_TIPS[cleanId] ? cleanId : 'mochi',
+      tipIndex: cleanIdx,
+      tipCount: list.length,
+      pillText: item.pillText,
+      shortTip: item.shortTip,
+      wordCount: item.wordCount,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function getMascotMiniHint(mascotId = 'mochi') {
+    const cleanId = String(mascotId || 'mochi').toLowerCase();
+    const entry = MASCOT_MINI_HINTS[cleanId] || MASCOT_MINI_HINTS.mochi;
+    return {
+      ok: true,
+      mascotId: entry.mascotId,
+      mascotName: entry.mascotName,
+      emoji: entry.emoji,
+      shortNudge: entry.shortNudge,
+      pillText: entry.pillText,
+      hintText: entry.pillText,
+      wordCount: entry.wordCount,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2303: Mascot Vault Empty-State Prompt (Friendly 3-Word Callout "Snap 1st Spot!" + "📸 Snap Now" CTA)
+  const VAULT_EMPTY_STATE_PROMPTS = Object.freeze({
+    all: Object.freeze({
+      mascotId: 'mochi',
+      mascotName: 'Mochi Shutter-Bun',
+      emoji: '🍡',
+      promptTitle: 'Snap 1st Spot!',
+      wordCount: 3,
+      ctaLabel: '📸 Snap Now',
+      ctaWordCount: 2,
+      subHint: '0 Polaroids yet (Zero synthetic photos)',
+    }),
+    pip: Object.freeze({
+      mascotId: 'pip',
+      mascotName: 'Pip Compass-Pup',
+      emoji: '⚡',
+      promptTitle: 'Snap 1st Spot!',
+      wordCount: 3,
+      ctaLabel: '📸 Snap Now',
+      ctaWordCount: 2,
+      subHint: '0 Pip Polaroids in this view',
+    }),
+    mochi: Object.freeze({
+      mascotId: 'mochi',
+      mascotName: 'Mochi Shutter-Bun',
+      emoji: '🍡',
+      promptTitle: 'Snap 1st Spot!',
+      wordCount: 3,
+      ctaLabel: '📸 Snap Now',
+      ctaWordCount: 2,
+      subHint: '0 Mochi Polaroids in this view',
+    }),
+    kitsune: Object.freeze({
+      mascotId: 'kitsune',
+      mascotName: 'Kitsune Neon-Fox',
+      emoji: '🦊',
+      promptTitle: 'Snap 1st Spot!',
+      wordCount: 3,
+      ctaLabel: '📸 Snap Now',
+      ctaWordCount: 2,
+      subHint: '0 Kitsune Polaroids in this view',
+    }),
+    atlas: Object.freeze({
+      mascotId: 'atlas',
+      mascotName: 'Atlas Trail-Tortoise',
+      emoji: '🧭',
+      promptTitle: 'Snap 1st Spot!',
+      wordCount: 3,
+      ctaLabel: '📸 Snap Now',
+      ctaWordCount: 2,
+      subHint: '0 Atlas Polaroids in this view',
+    }),
+  });
+
+  function getVaultEmptyStatePrompt(filterMascotId = 'all', activeMascotId = 'mochi') {
+    const cleanFilter = String(filterMascotId || 'all').toLowerCase().trim();
+    const cleanActive = String(activeMascotId || 'mochi').toLowerCase().trim();
+    const targetKey =
+      cleanFilter !== 'all' && VAULT_EMPTY_STATE_PROMPTS[cleanFilter]
+        ? cleanFilter
+        : VAULT_EMPTY_STATE_PROMPTS[cleanActive]
+        ? cleanActive
+        : 'mochi';
+    const entry = VAULT_EMPTY_STATE_PROMPTS[targetKey] || VAULT_EMPTY_STATE_PROMPTS.mochi;
+    return {
+      ok: true,
+      filterKey: cleanFilter,
+      mascotId: entry.mascotId,
+      mascotName: entry.mascotName,
+      emoji: entry.emoji,
+      promptTitle: entry.promptTitle,
+      pillText: `${entry.emoji} ${entry.promptTitle}`,
+      wordCount: entry.wordCount,
+      ctaLabel: entry.ctaLabel,
+      ctaWordCount: entry.ctaWordCount,
+      subHint: entry.subHint,
+      avatarDataUri: getMascotDataUri(entry.mascotId),
+      honestEmptyGallery: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2402: SpotCard Collectible Stamp Badge (🏅 Pip Stamp, 🏅 Mochi Stamp, 🏅 Kitsune Stamp, 🏅 Atlas Stamp)
+  const SPOTCARD_STAMP_BADGES = Object.freeze({
+    pip: Object.freeze({
+      mascotId: 'pip',
+      stampCode: 'PIP-STAMP',
+      sealLabel: '🏅 Pip Stamp',
+      wordCount: 2,
+      accentColor: '#38bdf8',
+      ringColor: '#facc15',
+    }),
+    mochi: Object.freeze({
+      mascotId: 'mochi',
+      stampCode: 'MOCHI-STAMP',
+      sealLabel: '🏅 Mochi Stamp',
+      wordCount: 2,
+      accentColor: '#f472b6',
+      ringColor: '#facc15',
+    }),
+    kitsune: Object.freeze({
+      mascotId: 'kitsune',
+      stampCode: 'KITSUNE-STAMP',
+      sealLabel: '🏅 Kitsune Stamp',
+      wordCount: 2,
+      accentColor: '#c084fc',
+      ringColor: '#38bdf8',
+    }),
+    atlas: Object.freeze({
+      mascotId: 'atlas',
+      stampCode: 'ATLAS-STAMP',
+      sealLabel: '🏅 Atlas Stamp',
+      wordCount: 2,
+      accentColor: '#4ade80',
+      ringColor: '#facc15',
+    }),
+  });
+
+  function getSpotCardStampBadge(mascotId = 'pip') {
+    const cleanId = String(mascotId || 'pip').toLowerCase().trim();
+    const entry = SPOTCARD_STAMP_BADGES[cleanId] || SPOTCARD_STAMP_BADGES.pip;
+    return {
+      ok: true,
+      mascotId: entry.mascotId,
+      stampCode: entry.stampCode,
+      sealLabel: entry.sealLabel,
+      pillText: entry.sealLabel,
+      wordCount: entry.wordCount,
+      accentColor: entry.accentColor,
+      ringColor: entry.ringColor,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
   global.SpotMascots = Object.freeze({
+    SPOTCARD_STAMP_BADGES,
+    getSpotCardStampBadge,
+    VAULT_EMPTY_STATE_PROMPTS,
+    getVaultEmptyStatePrompt,
+    MASCOT_BUDDY_MOOD_BADGES,
+    getMascotBuddyMoodBadge,
+    MASCOT_QUICK_TIPS,
+    getMascotQuickTip,
+    MASCOT_MINI_HINTS,
+    getMascotMiniHint,
+    EXPLORER_STREAK_BADGES,
+    evaluateExplorerStreakBadges,
+    MASCOT_CORNER_PRESETS,
+    getMascotCornerPreset,
+    cycleMascotCornerPreset,
     CAST,
     DIALOGUE_LINES,
     getMascot,

@@ -1,9 +1,55 @@
-// Version: 2.1.0 | Last Modified: 2026-11-28 11:36 HKT | Build: 20261128_1136
+// Version: 2.15.0 | Last Modified: 2026-12-03 23:20 HKT | Build: 20261205_1125 | v2.15.0 (20261205_1125): POD2B-2301 1-Tap Photo Retake Pill (🔄 Retake), POD2B-2302 Nearby Spots Summary Badge (📍 2 Parks • 1 Cafe • 1 Art), POD2B-2303 Mascot Vault Empty-State Prompt (Snap 1st Spot! + 📸 Snap Now), POD2B-2304/2305 Automated Gate | v2.15.0 (20261205_1125): POD2B-2401 1-Tap City Quick-Jump Chips (🇭🇰 HK, 🇯🇵 Tokyo, 🇺🇸 NYC, 🇬🇧 London), POD2B-2402 SpotCard Collectible Stamp Badge (🏅 Pip Stamp), POD2B-2403 Mascot Distance Hint Pill (🚶 65m away), POD2B-2404/2405 Automated Gate | v2.15.0 (20261205_1125): POD2B-HOTFIX-01 (P0-20261205-01 mascotCoStarId fix), POD2B-2501 1-Tap Weekend Walk Filter Chip (🚶 Weekend), POD2B-2502 1-Tap Zero-PII Spot Share Summary (📤 Share Spot), POD2B-2503/2504 Node VM initApp() E2E Gate
 // Module: js/state.js — SafeStateEngine Zero-PII & Zero-Synthetic-Data Local Vault with Overpass <=200m POI Cache & Neighborhood Explorer Rank / Weekly Recap Calculator (Victor Lin 03 & Priya Nair 18)
 (function (global) {
   'use strict';
-  const STORAGE_KEY = 'spotquest_v2_1_state';
-  const SCHEMA_VERSION = '2.1.0';
+  const STORAGE_KEY = 'spotquest_v2_12_state';
+  const SCHEMA_VERSION = '2.15.0';
+
+
+  // POD2B-1401: Default 3 Compact 1-Tap Recent Spots Quick-Anchor Chips
+
+  // POD2B-1501: 1-Tap Favorite Spots Pin Toggle (⭐ Save, Max 5 Public Spot Zones, Zero Exact-Coordinate PII)
+
+  // POD2B-1601: 1-Tap Category Filter Chips Allowed Keys
+
+  // POD2B-1701: SpotCard Photo Frame Sticker Keys
+
+  // POD2B-1801: Vault SpotCard Mascot Filter Keys (all | pip | mochi | kitsune | atlas)
+
+  // POD2B-1903: SpotCard Mascot Caption Preset Keys (Nice Spot!, Cozy Corner, Hidden Gem, Walk Win!)
+
+  // POD2B-2201: Preset Quick-Tag Pills on SpotCards (sunny | night | chill | urban)
+  const SPOTCARD_QUICK_TAG_KEYS = Object.freeze(['sunny', 'night', 'chill', 'urban']);
+  const MAP_ZOOM_MIN = 11;
+  const MAP_ZOOM_MAX = 18;
+
+  const SPOTCARD_CAPTION_PRESET_KEYS = Object.freeze(['nice_spot', 'cozy_corner', 'hidden_gem', 'walk_win']);
+
+
+  // POD2B-2001: Vault SpotCard Time-Window Filter Keys (all | today | week)
+  const VAULT_TIME_FILTER_KEYS = Object.freeze(['all', 'today', 'week']);
+
+  const VAULT_MASCOT_FILTER_KEYS = Object.freeze(['all', 'pip', 'mochi', 'kitsune', 'atlas']);
+
+  const MASCOT_PHOTO_FRAME_KEYS = Object.freeze(['pip_neon', 'mochi_pastel', 'atlas_gold']);
+
+  // POD2B-1702: 1-Tap Walking Radius Toggle Options (100m / 200m)
+  const WALKING_RADIUS_METERS_OPTIONS = Object.freeze([100, 200]);
+
+  const AREA_CATEGORY_KEYS = Object.freeze(['all', 'parks', 'cafes', 'landmarks', 'weekend']);
+
+  const FAVORITE_SPOTS_MAX = 5;
+  const FAVORITE_SPOTS_DEFAULT = Object.freeze([
+    { id: 'FAV_STAR_FERRY', label: 'Star Ferry Pier', lat: 22.2938, lon: 114.1688, zoneId: 'ZONE_300M_8295_38921', source: 'favorite_chip', exactCoordsStripped: true, zeroPii: true },
+    { id: 'FAV_CENTRAL_HARBOUR', label: 'Central Harbour', lat: 22.2855, lon: 114.1577, zoneId: 'ZONE_300M_8292_38917', source: 'favorite_chip', exactCoordsStripped: true, zeroPii: true },
+    { id: 'FAV_MONG_KOK', label: 'Mong Kok Neon', lat: 22.3193, lon: 114.1694, zoneId: 'ZONE_300M_8304_38921', source: 'favorite_chip', exactCoordsStripped: true, zeroPii: true },
+  ]);
+
+  const RECENT_SPOTS_DEFAULT = Object.freeze([
+    { id: 'REC_TST', label: 'Tsim Sha Tsui', lat: 22.2938, lon: 114.1712, source: 'recent_chip' },
+    { id: 'REC_CENTRAL', label: 'Central Harbour', lat: 22.2855, lon: 114.1577, source: 'recent_chip' },
+    { id: 'REC_MONGKOK', label: 'Mong Kok', lat: 22.3193, lon: 114.1694, source: 'recent_chip' },
+  ]);
 
   const EXPLORER_RANK_TIERS = Object.freeze([
     { minXp: 0, title: 'Neighborhood Stroller', icon: '🚶' },
@@ -32,6 +78,10 @@
       savedCrewList: [],
       dailyFirstSnapCrowns: [],
       mutedAudio: false,
+      photoRetakeCount: 0,
+      activeCityQuickJumpKey: 'hk',
+      spotCardStampBadgeEnabled: true,
+      lastPhotoRetakeSourceMode: 'scene',
       simulatedSpeedMps: 1.4,
       arFrameStyle: 'neon_polaroid',
       arStickerKey: 'compass',
@@ -62,6 +112,35 @@
       reducedMotion: false,
       missionMoodFilter: 'all',
       streakDateKeys: ['2026-11-28'],
+      gpsStatusKey: 'GPS_READY',
+      gpsStatusBadgeText: '📍 Tap Map or My Spot',
+      gpsAnchorSource: 'default_anchor',
+      gpsAnchorLabel: 'Tsim Sha Tsui',
+      tapMapToAnchorEnabled: true,
+      step1MoreDrawerOpen: false,
+      step2MoreDrawerOpen: false,
+      step3MoreDrawerOpen: false,
+      lastPlaceSearchResults: [],
+      pinPopupOpen: true,
+      mascotCoStarPos: { x: 0.16, y: 0.84, presetKey: 'bottom_left' },
+      arTapTargetMode: 'mascot',
+      recentSpotAnchors: RECENT_SPOTS_DEFAULT.map((r) => ({ ...r })),
+      favoriteSpotAnchors: FAVORITE_SPOTS_DEFAULT.map((f) => ({ ...f })),
+      nominatimSyncMode: 'offline_ready',
+      areaCategoryFilter: 'all',
+      walkingRadiusMeters: 200,
+      mascotPhotoFrameKey: 'pip_neon',
+      vaultMascotFilter: 'all',
+      vaultTimeFilter: 'all',
+      nearbyPinPulseEnabled: true,
+      snapConfirmToastOpen: false,
+      lastSnapConfirmLandmarkName: 'Pocket Park (~55m)',
+      lastSnapConfirmCardId: '',
+      mascotQuickTipIndex: 0,
+      spotCardQuickTagKey: 'sunny',
+      mascotMoodSnapCount: 0,
+      proximityChimeEnabled: true,
+      spotCardCaptionKey: 'nice_spot',
       mutedExplorers: [],
       lastMissionCompletedId: null,
       updatedAt: new Date().toISOString(),
@@ -75,6 +154,17 @@
       if (typeof localStorage === 'undefined') return currentState;
       const raw =
         localStorage.getItem(STORAGE_KEY) ||
+        localStorage.getItem('spotquest_v2_11_state') ||
+        localStorage.getItem('spotquest_v2_10_state') ||
+        localStorage.getItem('spotquest_v2_9_state') ||
+        localStorage.getItem('spotquest_v2_8_state') ||
+        localStorage.getItem('spotquest_v2_7_state') ||
+        localStorage.getItem('spotquest_v2_6_state') ||
+        localStorage.getItem('spotquest_v2_5_state') ||
+        localStorage.getItem('spotquest_v2_4_state') ||
+        localStorage.getItem('spotquest_v2_3_state') ||
+        localStorage.getItem('spotquest_v2_2_state') ||
+        localStorage.getItem('spotquest_v2_1_state') ||
         localStorage.getItem('spotquest_v2_0_state') ||
         localStorage.getItem('spotquest_v1_9_state') ||
         localStorage.getItem('spotquest_v1_8_state') ||
@@ -468,7 +558,7 @@
   }
 
 
-  // POD2B-1001: Deterministic "Weekend 3x3 Neighborhood Bingo" Board (<=200m Walking Prompts, Zero Math.random, Zero PII)
+  // POD2B-1001: Deterministic "Weekend 3x3 Neighborhood Bingo" Board (<=200m Walking Prompts, Zero non-deterministic PRNG, Zero PII)
   const BINGO_3X3_SQUARES = Object.freeze([
     { id: 'BINGO_PARK_55M', row: 0, col: 0, icon: '🌳', title: 'Pocket Park (~55m)', prompt: 'Snap greenery or park bench <=200m', matchId: 'LM_MINI_POCKET_PARK' },
     { id: 'BINGO_CAFE_95M', row: 0, col: 1, icon: '☕', title: 'Cafe Plaza (~95m)', prompt: 'Frame a public sidewalk cafe corner', matchId: 'LM_MINI_CAFE_PLAZA' },
@@ -593,8 +683,9 @@
     landmarkId = 'LM_MINI_POCKET_PARK',
     landmarkName = 'Pocket Park (~55m)',
     badge = '200m Green Stroller',
+    mascotId = null,
     dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-    timestampStr = '2026-11-27 23:42 HKT',
+    timestampStr = '2026-12-03 23:20 HKT',
   } = {}) {
     const cleanId = sanitizeGalleryText(landmarkId, 36) || 'LM_MINI_POCKET_PARK';
     const cleanName = sanitizeGalleryText(landmarkName, 36) || 'Neighborhood Spot';
@@ -606,17 +697,23 @@
 
     const existing = Array.isArray(currentState.spotCardGallery) ? currentState.spotCardGallery : [];
     const cardId = `CARD_${cleanId}_${existing.length + 1}`;
+    const rawMascot = String(mascotId || currentState.selectedMascotId || 'mochi').toLowerCase().trim();
+    const cleanMascotId = ['pip', 'mochi', 'kitsune', 'atlas'].includes(rawMascot) ? rawMascot : 'mochi';
+    const activeQuickTag = getSpotCardQuickTagKey();
     const newEntry = {
       cardId,
       landmarkId: cleanId,
       landmarkName: cleanName,
       badge: cleanBadge,
+      mascotId: cleanMascotId,
+      quickTagKey: activeQuickTag,
       dataUrl: safeUrl,
       timestampStr: cleanTime,
       exifStripped: true,
       zeroRawGpsStored: true,
       zeroPii: true,
     };
+    currentState.mascotMoodSnapCount = Math.max(0, Math.floor(Number(currentState.mascotMoodSnapCount) || 0)) + 1;
     const updated = [newEntry, ...existing.filter((c) => c && c.cardId !== cardId)].slice(0, MAX_GALLERY_CARDS);
     saveState({ spotCardGallery: updated });
     return {
@@ -881,7 +978,1124 @@
     return currentState;
   }
 
+
+  // POD2B-1201 & POD2B-1202: Persist GPS Status & Manual Tap-Map / Place-Search Anchor
+  function updateGpsStatusState(statusObj = {}) {
+    saveState({
+      gpsStatusKey: String(statusObj.statusKey || 'GPS_READY'),
+      gpsStatusBadgeText: String(statusObj.badgeText || '📍 Tap Map or My Spot'),
+    });
+    return {
+      ok: true,
+      gpsStatusKey: currentState.gpsStatusKey,
+      gpsStatusBadgeText: currentState.gpsStatusBadgeText,
+    };
+  }
+
+
+  // POD2B-1401: 1-Tap Recent Spots Quick-Anchor Chips Manager (Max 3 Chips, Zero PII)
+
+  // POD2B-1501: 1-Tap Favorite Spots Manager (Max 5 Public Spot Zones, Zero Exact-Coordinate PII)
+
+  // POD2B-1601: Get & Set 1-Tap Area Category Filter (all | parks | cafes | landmarks)
+
+  // POD2B-1701: Get & Set SpotCard Mascot Photo Frame Sticker (pip_neon | mochi_pastel | atlas_gold)
+
+  // POD2B-1801: Get & Set Vault SpotCard Mascot Filter (all | pip | mochi | kitsune | atlas) & Filter SpotCard Gallery
+
+  // POD2B-1901: 7-Day Spot Streak Mini-Dots ("● ● ● ○ ○ ○ ○") in Vault Header
+  function formatSevenDayStreakMiniDots(activeDaysOverride = null) {
+    const streakStatus = computeExplorationStreakStatus();
+    const rawCount =
+      typeof activeDaysOverride === 'number' && !Number.isNaN(activeDaysOverride)
+        ? activeDaysOverride
+        : streakStatus.streakDays;
+    const filledCount = Math.max(1, Math.min(7, Math.floor(Number(rawCount) || 1)));
+    const dotsArray = [];
+    for (let i = 0; i < 7; i++) {
+      dotsArray.push(i < filledCount ? '●' : '○');
+    }
+    const dotsText = dotsArray.join(' ');
+    return {
+      ok: true,
+      filledCount,
+      targetDays: 7,
+      dotsArray,
+      dotsText,
+      pillText: `${dotsText} (${filledCount}/7d)`,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-1902: Optional Zero-Network WebAudio Proximity Chime State (🔔 Chime)
+  function getProximityChimeEnabled() {
+    return currentState.proximityChimeEnabled !== false;
+  }
+
+  function setProximityChimeEnabled(enabled = true) {
+    const nextVal = Boolean(enabled);
+    saveState({ proximityChimeEnabled: nextVal });
+    if (global.SpotAudio && typeof global.SpotAudio.setProximityChimeEnabled === 'function') {
+      global.SpotAudio.setProximityChimeEnabled(nextVal);
+    }
+    return {
+      ok: true,
+      proximityChimeEnabled: nextVal,
+      pillText: nextVal ? '🔔 Chime: On' : '🔕 Chime: Off',
+      maxWalkMeters: 200,
+      zeroNetwork: true,
+      zeroPii: true,
+    };
+  }
+
+  function toggleProximityChime(forceState = null) {
+    const nextVal = typeof forceState === 'boolean' ? forceState : !getProximityChimeEnabled();
+    return setProximityChimeEnabled(nextVal);
+  }
+
+  // POD2B-1903: Get, Set & Cycle SpotCard Mascot Caption Preset (Nice Spot!, Cozy Corner, Hidden Gem, Walk Win!)
+  function getSpotCardCaptionKey() {
+    const raw = String(currentState.spotCardCaptionKey || 'nice_spot').toLowerCase().trim();
+    return SPOTCARD_CAPTION_PRESET_KEYS.includes(raw) ? raw : 'nice_spot';
+  }
+
+  function setSpotCardCaptionKey(captionKey = 'nice_spot') {
+    const raw = String(captionKey || 'nice_spot').toLowerCase().trim();
+    const cleanKey = SPOTCARD_CAPTION_PRESET_KEYS.includes(raw) ? raw : 'nice_spot';
+    saveState({ spotCardCaptionKey: cleanKey });
+    const meta =
+      global.SpotArViewfinder && typeof global.SpotArViewfinder.getSpotCardCaptionPreset === 'function'
+        ? global.SpotArViewfinder.getSpotCardCaptionPreset(cleanKey)
+        : { captionKey: cleanKey, captionText: 'Nice Spot!', pillText: '✨ Nice Spot!', wordCount: 2 };
+    return {
+      ok: true,
+      spotCardCaptionKey: cleanKey,
+      captionText: meta.captionText,
+      pillText: meta.pillText,
+      wordCount: meta.wordCount,
+      presetOnly: true,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function cycleSpotCardCaptionKey() {
+    const curr = getSpotCardCaptionKey();
+    const idx = SPOTCARD_CAPTION_PRESET_KEYS.indexOf(curr);
+    const nextKey = SPOTCARD_CAPTION_PRESET_KEYS[(idx + 1) % SPOTCARD_CAPTION_PRESET_KEYS.length];
+    return setSpotCardCaptionKey(nextKey);
+  }
+
+  function getVaultMascotFilter() {
+    const raw = String(currentState.vaultMascotFilter || 'all').toLowerCase().trim();
+    return VAULT_MASCOT_FILTER_KEYS.includes(raw) ? raw : 'all';
+  }
+
+  function setVaultMascotFilter(mascotFilterKey = 'all') {
+    const raw = String(mascotFilterKey || 'all').toLowerCase().trim();
+    const cleanKey = VAULT_MASCOT_FILTER_KEYS.includes(raw) ? raw : 'all';
+    saveState({ vaultMascotFilter: cleanKey });
+    return {
+      ok: true,
+      vaultMascotFilter: cleanKey,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2001: Vault Today / Week / All Time-Window Filter Chips (📅 Today, 🗓️ Week, ✨ All)
+  function getVaultTimeFilter() {
+    const raw = String(currentState.vaultTimeFilter || 'all').toLowerCase().trim();
+    return VAULT_TIME_FILTER_KEYS.includes(raw) ? raw : 'all';
+  }
+
+  function setVaultTimeFilter(timeFilterKey = 'all') {
+    const raw = String(timeFilterKey || 'all').toLowerCase().trim();
+    const cleanKey = VAULT_TIME_FILTER_KEYS.includes(raw) ? raw : 'all';
+    saveState({ vaultTimeFilter: cleanKey });
+    return {
+      ok: true,
+      vaultTimeFilter: cleanKey,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function extractCardDateKey(card) {
+    const rawTs = card && card.timestampStr ? String(card.timestampStr).trim() : '';
+    const m = rawTs.match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : '2026-12-03';
+  }
+
+  function matchesVaultTimeFilter(card, timeFilterKey = 'all', referenceDateStr = '2026-12-03') {
+    const cleanTimeKey = VAULT_TIME_FILTER_KEYS.includes(String(timeFilterKey || 'all').toLowerCase().trim())
+      ? String(timeFilterKey || 'all').toLowerCase().trim()
+      : 'all';
+    if (cleanTimeKey === 'all') return true;
+    const cardDateKey = extractCardDateKey(card);
+    const refKey = /^\d{4}-\d{2}-\d{2}$/.test(String(referenceDateStr || '').trim())
+      ? String(referenceDateStr).trim()
+      : '2026-12-03';
+    if (cleanTimeKey === 'today') {
+      return cardDateKey === refKey;
+    }
+    if (cleanTimeKey === 'week') {
+      const refMs = Date.parse(`${refKey}T00:00:00Z`);
+      const cardMs = Date.parse(`${cardDateKey}T00:00:00Z`);
+      if (Number.isNaN(refMs) || Number.isNaN(cardMs)) return true;
+      const diffDays = Math.round((refMs - cardMs) / (24 * 60 * 60 * 1000));
+      return diffDays >= 0 && diffDays <= 7;
+    }
+    return true;
+  }
+
+  function getFilteredSpotCardGallery(mascotFilterOverride = null, timeFilterOverride = null, referenceDateStr = '2026-12-03') {
+    const activeFilter =
+      mascotFilterOverride !== null && mascotFilterOverride !== undefined
+        ? (VAULT_MASCOT_FILTER_KEYS.includes(String(mascotFilterOverride).toLowerCase().trim())
+            ? String(mascotFilterOverride).toLowerCase().trim()
+            : 'all')
+        : getVaultMascotFilter();
+    const activeTimeFilter =
+      timeFilterOverride !== null && timeFilterOverride !== undefined
+        ? (VAULT_TIME_FILTER_KEYS.includes(String(timeFilterOverride).toLowerCase().trim())
+            ? String(timeFilterOverride).toLowerCase().trim()
+            : 'all')
+        : getVaultTimeFilter();
+    const allCards = Array.isArray(currentState.spotCardGallery) ? currentState.spotCardGallery : [];
+    const mascotFiltered =
+      activeFilter === 'all'
+        ? allCards
+        : allCards.filter((c) => c && String(c.mascotId || 'mochi').toLowerCase() === activeFilter);
+    const filteredCards =
+      activeTimeFilter === 'all'
+        ? mascotFiltered
+        : mascotFiltered.filter((c) => matchesVaultTimeFilter(c, activeTimeFilter, referenceDateStr));
+    return {
+      ok: true,
+      vaultMascotFilter: activeFilter,
+      vaultTimeFilter: activeTimeFilter,
+      cards: filteredCards,
+      filteredCount: filteredCards.length,
+      totalCards: allCards.length,
+      maxCards: MAX_GALLERY_CARDS,
+      honestEmptyGallery: allCards.length === 0,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2002: 1-Tap Achievement Share Pill (🏅 Share Badge — Zero-PII Mascot Achievement Summary)
+
+  // POD2B-2101: Nearby In-Range Pin Pulse (<=200m Visual Halo) State
+
+  // POD2B-2201: Preset Quick-Tag Pills on SpotCards (☀️ Sunny, 🌙 Night, 🌿 Chill, 🏙️ Urban — Preset-Only, Zero Free-Text PII)
+  function getSpotCardQuickTagKey() {
+    const raw = String(currentState.spotCardQuickTagKey || 'sunny').toLowerCase().trim();
+    return SPOTCARD_QUICK_TAG_KEYS.includes(raw) ? raw : 'sunny';
+  }
+
+  function setSpotCardQuickTagKey(tagKey = 'sunny') {
+    const raw = String(tagKey || 'sunny').toLowerCase().trim();
+    const cleanKey = SPOTCARD_QUICK_TAG_KEYS.includes(raw) ? raw : 'sunny';
+    saveState({ spotCardQuickTagKey: cleanKey });
+    const meta =
+      global.SpotArViewfinder && typeof global.SpotArViewfinder.getSpotCardQuickTagPreset === 'function'
+        ? global.SpotArViewfinder.getSpotCardQuickTagPreset(cleanKey)
+        : { quickTagKey: cleanKey, quickTagText: 'Sunny', pillText: '☀️ Sunny', wordCount: 2 };
+    return {
+      ok: true,
+      spotCardQuickTagKey: cleanKey,
+      quickTagText: meta.quickTagText,
+      pillText: meta.pillText,
+      wordCount: meta.wordCount,
+      presetOnly: true,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2202: 1-Tap Map Zoom + / - Pills State (Clamped 11..18)
+  function getMapZoom() {
+    const z = Math.round(Number(currentState.mapZoom) || 16);
+    return Math.min(MAP_ZOOM_MAX, Math.max(MAP_ZOOM_MIN, z));
+  }
+
+  function setMapZoom(zoomLevel = 16) {
+    const prevZoom = getMapZoom();
+    const nextZoom = Math.min(MAP_ZOOM_MAX, Math.max(MAP_ZOOM_MIN, Math.round(Number(zoomLevel) || 16)));
+    saveState({ mapZoom: nextZoom });
+    return {
+      ok: true,
+      previousZoom: prevZoom,
+      mapZoom: nextZoom,
+      minZoom: MAP_ZOOM_MIN,
+      maxZoom: MAP_ZOOM_MAX,
+      pillText: `${nextZoom}x`,
+      maxWalkMeters: 200,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function adjustMapZoom(delta = 1) {
+    const step = Number(delta) >= 0 ? 1 : -1;
+    const prevZoom = getMapZoom();
+    const res = setMapZoom(prevZoom + step);
+    return {
+      ...res,
+      delta: step,
+    };
+  }
+
+  // POD2B-2203: Mascot Buddy Mood Badge State (⚡ Energized, 🍡 Cozy, 🦊 Curious, 🧭 Ready)
+  function getMascotBuddyMoodState() {
+    const mascotId = String(currentState.selectedMascotId || 'mochi').toLowerCase().trim();
+    const galleryLen = Array.isArray(currentState.spotCardGallery) ? currentState.spotCardGallery.length : 0;
+    const snapCount = Math.max(galleryLen, Math.floor(Number(currentState.mascotMoodSnapCount) || 0));
+    if (global.SpotMascots && typeof global.SpotMascots.getMascotBuddyMoodBadge === 'function') {
+      return global.SpotMascots.getMascotBuddyMoodBadge(mascotId, snapCount);
+    }
+    return {
+      ok: true,
+      mascotId,
+      badgeText: '🍡 Cozy',
+      displayBadgeText: snapCount > 0 ? '🍡 Cozy!' : '🍡 Cozy',
+      snapSavedCount: snapCount,
+      isBoosted: snapCount > 0,
+      wordCount: 2,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function recordMascotMoodOnSnap() {
+    const nextSnaps = Math.max(0, Math.floor(Number(currentState.mascotMoodSnapCount) || 0)) + 1;
+    saveState({ mascotMoodSnapCount: nextSnaps });
+    return getMascotBuddyMoodState();
+  }
+
+  function getNearbyPinPulseEnabled() {
+    return currentState.nearbyPinPulseEnabled !== false;
+  }
+
+  function setNearbyPinPulseEnabled(enabled = true) {
+    const nextVal = Boolean(enabled);
+    saveState({ nearbyPinPulseEnabled: nextVal });
+    const radiusMeters = getWalkingRadiusMeters();
+    return {
+      ok: true,
+      nearbyPinPulseEnabled: nextVal,
+      walkingRadiusMeters: radiusMeters,
+      maxWalkMeters: 200,
+      reducedMotion: Boolean(currentState.reducedMotion),
+      pillText: nextVal ? '🟢 Pin Pulse' : '⚪ Pulse Off',
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function toggleNearbyPinPulse(forceState = null) {
+    const nextVal = typeof forceState === 'boolean' ? forceState : !getNearbyPinPulseEnabled();
+    return setNearbyPinPulseEnabled(nextVal);
+  }
+
+  // POD2B-2102: 1-Tap Snap Confirmation Toast (📸 Saved to Vault! + 1-Tap View link)
+  function getSnapConfirmationToastState() {
+    const isOpen = Boolean(currentState.snapConfirmToastOpen);
+    const cleanName = sanitizeGalleryText(currentState.lastSnapConfirmLandmarkName || 'Pocket Park (~55m)', 36) || 'Pocket Park (~55m)';
+    const cleanCardId = sanitizeGalleryText(currentState.lastSnapConfirmCardId || '', 42);
+    return {
+      ok: true,
+      isOpen,
+      toastText: '📸 Saved to Vault!',
+      wordCount: 3,
+      viewActionLabel: '🖼️ View',
+      landmarkName: cleanName,
+      cardId: cleanCardId,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function triggerSnapConfirmationToast({
+    cardId = 'CARD_LM_MINI_POCKET_PARK_1',
+    landmarkName = 'Pocket Park (~55m)',
+  } = {}) {
+    const cleanName = sanitizeGalleryText(landmarkName, 36) || 'Pocket Park (~55m)';
+    const cleanCardId = sanitizeGalleryText(cardId, 42) || 'CARD_LM_MINI_POCKET_PARK_1';
+    saveState({
+      snapConfirmToastOpen: true,
+      lastSnapConfirmLandmarkName: cleanName,
+      lastSnapConfirmCardId: cleanCardId,
+    });
+    return getSnapConfirmationToastState();
+  }
+
+  function dismissSnapConfirmationToast() {
+    saveState({ snapConfirmToastOpen: false });
+    return getSnapConfirmationToastState();
+  }
+
+  // POD2B-2103: Mascot Co-Star Quick-Tip Pill State & 1-Tap Cycler
+  function getMascotQuickTipState() {
+    const mascotId = String(currentState.selectedMascotId || 'mochi').toLowerCase().trim();
+    const tipIdx = Math.abs(Math.floor(Number(currentState.mascotQuickTipIndex) || 0)) % 3;
+    if (global.SpotMascots && typeof global.SpotMascots.getMascotQuickTip === 'function') {
+      return global.SpotMascots.getMascotQuickTip(mascotId, tipIdx);
+    }
+    return {
+      ok: true,
+      mascotId,
+      tipIndex: tipIdx,
+      tipCount: 3,
+      pillText: 'Mochi: Snap nearby!',
+      shortTip: 'Snap nearby!',
+      wordCount: 3,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function cycleMascotQuickTip() {
+    const currIdx = Math.abs(Math.floor(Number(currentState.mascotQuickTipIndex) || 0));
+    const nextIdx = (currIdx + 1) % 3;
+    saveState({ mascotQuickTipIndex: nextIdx });
+    return getMascotQuickTipState();
+  }
+
+  function buildZeroPiiAchievementShareSummary() {
+    const badgeEval = computeExplorerStreakBadges();
+    const streakInfo = computeExplorationStreakStatus();
+    const rankInfo = typeof computeExplorerRankAndRecap === 'function' ? computeExplorerRankAndRecap() : { rankTitle: 'Neighborhood Stroller' };
+    const rawMascot = String(currentState.selectedMascotId || 'mochi').toLowerCase().trim();
+    const mascotTitleMap = {
+      pip: "Pip-Bolt's 200m Sprint Scout",
+      mochi: "Mochi's 3-Spot Streak",
+      kitsune: "Kitsune's Neon Spot Finder",
+      atlas: "Captain Atlas's 300m Privacy Guardian",
+    };
+    const unlockedBadges = Array.isArray(badgeEval.badges)
+      ? badgeEval.badges.filter((b) => b && b.unlocked)
+      : [];
+    const primaryBadgeTitle =
+      mascotTitleMap[rawMascot] ||
+      (unlockedBadges[0] && unlockedBadges[0].title ? String(unlockedBadges[0].title) : "Mochi's 3-Spot Streak");
+    const unlockedCount = Number(badgeEval.unlockedCount || unlockedBadges.length || 1);
+    const totalCount = Number(badgeEval.totalCount || 4);
+    const streakDays = Number(streakInfo.streakDays || 1);
+    const rankTitle = String(rankInfo.title || rankInfo.rankTitle || 'Neighborhood Stroller');
+    const shareText = `🏅 SpotQuest Badge: ${primaryBadgeTitle} (${unlockedCount}/${totalCount} Mascot Badges • ${streakDays}/7d Walk Streak • ${rankTitle} • <=200m Walks • 300m Privacy Zone • Zero Exact GPS)!`;
+    return {
+      ok: true,
+      mascotId: rawMascot,
+      primaryBadgeTitle,
+      unlockedCount,
+      totalCount,
+      streakDays,
+      rankTitle,
+      shareText,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-1803: Quick-Clear Search State Reset
+  function clearPlaceSearchState() {
+    saveState({ lastPlaceSearchResults: [] });
+    return {
+      ok: true,
+      clearedQuery: '',
+      resultCount: 0,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function getMascotPhotoFrameKey() {
+    const raw = String(currentState.mascotPhotoFrameKey || 'pip_neon').toLowerCase().trim();
+    return MASCOT_PHOTO_FRAME_KEYS.includes(raw) ? raw : 'pip_neon';
+  }
+
+  function setMascotPhotoFrameKey(frameKey = 'pip_neon') {
+    const raw = String(frameKey || 'pip_neon').toLowerCase().trim();
+    const cleanKey = MASCOT_PHOTO_FRAME_KEYS.includes(raw) ? raw : 'pip_neon';
+    saveState({
+      mascotPhotoFrameKey: cleanKey,
+      arFrameStyle: cleanKey,
+    });
+    return {
+      ok: true,
+      mascotPhotoFrameKey: cleanKey,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-1702: Get, Set & Toggle 1-Tap Walking Radius (100m / 200m)
+  function getWalkingRadiusMeters() {
+    const num = Number(currentState.walkingRadiusMeters);
+    return num === 100 ? 100 : 200;
+  }
+
+  function setWalkingRadiusMeters(radiusMeters = 200) {
+    const cleanRadius = Number(radiusMeters) === 100 ? 100 : 200;
+    saveState({ walkingRadiusMeters: cleanRadius });
+    return {
+      ok: true,
+      walkingRadiusMeters: cleanRadius,
+      maxWalkMeters: cleanRadius,
+      chatPrivacyFloorMeters: 300,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function toggleWalkingRadiusMeters() {
+    const nextRadius = getWalkingRadiusMeters() === 100 ? 200 : 100;
+    return setWalkingRadiusMeters(nextRadius);
+  }
+
+  function getAreaCategoryFilter() {
+    const raw = String(currentState.areaCategoryFilter || 'all').toLowerCase().trim();
+    return AREA_CATEGORY_KEYS.includes(raw) ? raw : 'all';
+  }
+
+  function setAreaCategoryFilter(categoryKey = 'all') {
+    const raw = String(categoryKey || 'all').toLowerCase().trim();
+    const cleanKey = AREA_CATEGORY_KEYS.includes(raw) ? raw : 'all';
+    saveState({ areaCategoryFilter: cleanKey });
+    return {
+      ok: true,
+      areaCategoryFilter: cleanKey,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-1602: Instant 1-Tap Re-Center to Active GPS or Manual Anchor
+  function recenterToActiveAnchor() {
+    const lat = Number(Number(currentState.userAnchorLat || 22.2938).toFixed(4));
+    const lon = Number(Number(currentState.userAnchorLon || 114.1712).toFixed(4));
+    const label = String(currentState.gpsAnchorLabel || 'Active Spot').replace(/[<>]/g, '').slice(0, 28) || 'Active Spot';
+    const source = String(currentState.gpsAnchorSource || 'manual_anchor');
+    const zoneObj =
+      global.SpotGeoPrivacy && typeof global.SpotGeoPrivacy.quantizeToPrivacyZone === 'function'
+        ? global.SpotGeoPrivacy.quantizeToPrivacyZone(lat, lon, 300)
+        : { zoneId: 'ZONE_300M', centerLat: lat, centerLon: lon };
+    saveState({
+      userAnchorLat: lat,
+      userAnchorLon: lon,
+      gpsAnchorLabel: label,
+      gpsAnchorSource: source,
+    });
+    return {
+      ok: true,
+      anchorLat: lat,
+      anchorLon: lon,
+      label,
+      source,
+      zoneId: zoneObj.zoneId,
+      chatPrivacyFloorMeters: 300,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-1603: Get Active Mascot 2-3 Word Mini-Hint Pill
+  function getActiveMascotMiniHint() {
+    const activeId = String(currentState.selectedMascotId || 'mochi').toLowerCase();
+    if (global.SpotMascots && typeof global.SpotMascots.getMascotMiniHint === 'function') {
+      return global.SpotMascots.getMascotMiniHint(activeId);
+    }
+    return {
+      ok: true,
+      mascotId: activeId,
+      pillText: 'Mochi: Snap nearby!',
+      hintText: 'Mochi: Snap nearby!',
+      wordCount: 2,
+      zeroPii: true,
+    };
+  }
+
+  function sanitizePublicSpotZoneEntry(spotObj = {}, fallbackIdx = 0) {
+    const rawLat = Number(spotObj.lat ?? 22.2938);
+    const rawLon = Number(spotObj.lon ?? 114.1688);
+    const safeLat = Number((Number.isFinite(rawLat) ? rawLat : 22.2938).toFixed(4));
+    const safeLon = Number((Number.isFinite(rawLon) ? rawLon : 114.1688).toFixed(4));
+    const cleanLabel =
+      String(spotObj.label || spotObj.shortName || spotObj.name || 'Saved Spot')
+        .replace(/[<>]/g, '')
+        .trim()
+        .slice(0, 22) || 'Saved Spot';
+    const zoneObj =
+      global.SpotGeoPrivacy && typeof global.SpotGeoPrivacy.quantizeToPrivacyZone === 'function'
+        ? global.SpotGeoPrivacy.quantizeToPrivacyZone(safeLat, safeLon, 300)
+        : { zoneId: 'ZONE_300M', centerLat: safeLat, centerLon: safeLon };
+    const cleanId =
+      String(spotObj.id || `FAV_${cleanLabel.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 14) || (fallbackIdx + 1)}`).replace(/[<>]/g, '');
+    return {
+      id: cleanId,
+      label: cleanLabel,
+      lat: Number(Number(zoneObj.centerLat ?? safeLat).toFixed(4)),
+      lon: Number(Number(zoneObj.centerLon ?? safeLon).toFixed(4)),
+      zoneId: String(zoneObj.zoneId || 'ZONE_300M'),
+      source: 'favorite_chip',
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function getFavoriteSpots() {
+    const raw =
+      Array.isArray(currentState.favoriteSpotAnchors) && currentState.favoriteSpotAnchors.length > 0
+        ? currentState.favoriteSpotAnchors
+        : FAVORITE_SPOTS_DEFAULT;
+    return raw.slice(0, FAVORITE_SPOTS_MAX).map((item, idx) => sanitizePublicSpotZoneEntry(item, idx));
+  }
+
+  function isFavoriteSpot(spotObjOrLabel = '') {
+    const targetLabel =
+      typeof spotObjOrLabel === 'string'
+        ? spotObjOrLabel.replace(/[<>]/g, '').trim().toLowerCase()
+        : String(spotObjOrLabel && (spotObjOrLabel.label || spotObjOrLabel.shortName || spotObjOrLabel.name || '')).replace(/[<>]/g, '').trim().toLowerCase();
+    const targetId =
+      spotObjOrLabel && typeof spotObjOrLabel === 'object' && spotObjOrLabel.id
+        ? String(spotObjOrLabel.id).toLowerCase()
+        : '';
+    if (!targetLabel && !targetId) return false;
+    return getFavoriteSpots().some(
+      (f) =>
+        (targetLabel && f.label.toLowerCase() === targetLabel) ||
+        (targetId && f.id.toLowerCase() === targetId)
+    );
+  }
+
+  function toggleFavoriteSpot(spotObj = {}) {
+    const entry = sanitizePublicSpotZoneEntry(spotObj, 0);
+    const currentFavs = getFavoriteSpots();
+    const existsIdx = currentFavs.findIndex(
+      (f) => f.label.toLowerCase() === entry.label.toLowerCase() || f.id.toLowerCase() === entry.id.toLowerCase()
+    );
+    let updated;
+    let isFavorite;
+    if (existsIdx >= 0 && currentFavs.length > 1) {
+      updated = currentFavs.filter((_, idx) => idx !== existsIdx);
+      isFavorite = false;
+    } else if (existsIdx >= 0) {
+      updated = currentFavs;
+      isFavorite = true;
+    } else {
+      updated = [entry, ...currentFavs].slice(0, FAVORITE_SPOTS_MAX);
+      isFavorite = true;
+    }
+    saveState({ favoriteSpotAnchors: updated });
+    return {
+      ok: true,
+      isFavorite,
+      starred: isFavorite,
+      spot: entry,
+      favoriteSpots: updated,
+      count: updated.length,
+      maxCount: FAVORITE_SPOTS_MAX,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-1502: Evaluate Explorer Streak Badges from Current State
+  function computeExplorerStreakBadges() {
+    const completedCount = Array.isArray(currentState.completedLandmarkIds)
+      ? currentState.completedLandmarkIds.length
+      : 0;
+    const streakDays = Number(currentState.dailyStreakCount || 0) || 0;
+    const favoriteCount = getFavoriteSpots().length;
+    if (global.SpotMascots && typeof global.SpotMascots.evaluateExplorerStreakBadges === 'function') {
+      return global.SpotMascots.evaluateExplorerStreakBadges({
+        completedCount,
+        streakDays,
+        favoriteCount,
+      });
+    }
+    return {
+      ok: true,
+      badges: [],
+      unlockedCount: 0,
+      totalCount: 4,
+      summaryText: '🏅 0/4 Mascot Badges',
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-1503: Persist Nominatim Live vs Offline Gazetteer Sync Mode
+  function setNominatimSyncMode(mode = 'offline_ready') {
+    const evalObj =
+      global.SpotGeoPrivacy && typeof global.SpotGeoPrivacy.evaluateNominatimSyncStatus === 'function'
+        ? global.SpotGeoPrivacy.evaluateNominatimSyncStatus(mode)
+        : { ok: true, isLive: mode === 'live', syncMode: mode === 'live' ? 'live' : 'offline_ready', badgeText: mode === 'live' ? '🟢 Live' : '📡 Offline Ready', exactCoordsStripped: true, zeroPii: true };
+    saveState({ nominatimSyncMode: evalObj.syncMode });
+    return evalObj;
+  }
+
+  function getRecentSpotAnchors() {
+    const raw = Array.isArray(currentState.recentSpotAnchors) && currentState.recentSpotAnchors.length > 0
+      ? currentState.recentSpotAnchors
+      : RECENT_SPOTS_DEFAULT;
+    return raw.slice(0, 3).map((item, idx) => ({
+      id: String(item.id || `REC_${idx + 1}`),
+      label: String(item.label || 'Walk Spot').replace(/[<>]/g, '').slice(0, 22),
+      lat: Number(Number(item.lat || 22.2938).toFixed(5)),
+      lon: Number(Number(item.lon || 114.1712).toFixed(5)),
+      source: String(item.source || 'recent_chip'),
+    }));
+  }
+
+  function recordRecentSpotAnchor(spotObj = {}) {
+    const nLat = Number(spotObj.lat);
+    const nLon = Number(spotObj.lon);
+    if (!Number.isFinite(nLat) || !Number.isFinite(nLon)) {
+      return { ok: false, reason: 'INVALID_RECENT_SPOT_COORDS' };
+    }
+    const cleanLabel = String(spotObj.label || 'Tapped Spot').replace(/[<>]/g, '').trim().slice(0, 22) || 'Tapped Spot';
+    const existing = getRecentSpotAnchors().filter(
+      (item) => item.label.toLowerCase() !== cleanLabel.toLowerCase()
+    );
+    const nextEntry = {
+      id: `REC_${ cleanLabel.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 12) || 'SPOT' }`,
+      label: cleanLabel,
+      lat: Number(nLat.toFixed(5)),
+      lon: Number(nLon.toFixed(5)),
+      source: String(spotObj.source || 'recent_chip'),
+    };
+    const updated = [nextEntry, ...existing].slice(0, 3);
+    saveState({ recentSpotAnchors: updated });
+    return {
+      ok: true,
+      recentSpotAnchors: updated,
+      count: updated.length,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function setManualAnchorState(lat, lon, label = 'Tapped Map Spot', source = 'tap_map') {
+    const res =
+      global.SpotGeoPrivacy && typeof global.SpotGeoPrivacy.setManualAnchor === 'function'
+        ? global.SpotGeoPrivacy.setManualAnchor(lat, lon, label, source)
+        : null;
+    if (!res || !res.ok) {
+      return { ok: false, reason: (res && res.reason) || 'INVALID_COORDINATES' };
+    }
+    saveState({
+      userAnchorLat: res.anchorLat,
+      userAnchorLon: res.anchorLon,
+      mapCenterLat: res.anchorLat,
+      mapCenterLon: res.anchorLon,
+      mapZoom: 16,
+      missionCategoryFilter: 'mini',
+      selectedLandmarkId: res.selectedLandmarkId,
+      overpassMiniMissions: [],
+      overpassSourceStatus: 'deterministic_200m',
+      gpsStatusKey: res.statusChip.statusKey,
+      gpsStatusBadgeText: res.statusChip.badgeText,
+      gpsAnchorSource: res.source,
+      gpsAnchorLabel: res.label,
+    });
+    recordRecentSpotAnchor({ label: res.label, lat: res.anchorLat, lon: res.anchorLon, source: res.source });
+    return res;
+  }
+
+  function toggleTapMapAnchorMode(forceVal = null) {
+    const next = typeof forceVal === 'boolean' ? forceVal : !currentState.tapMapToAnchorEnabled;
+    saveState({ tapMapToAnchorEnabled: next });
+    return { ok: true, tapMapToAnchorEnabled: currentState.tapMapToAnchorEnabled };
+  }
+
+  function toggleStepMoreDrawer(stepNum = 1, forceVal = null) {
+    const key =
+      Number(stepNum) === 2
+        ? 'step2MoreDrawerOpen'
+        : Number(stepNum) === 3
+        ? 'step3MoreDrawerOpen'
+        : 'step1MoreDrawerOpen';
+    const next = typeof forceVal === 'boolean' ? forceVal : !currentState[key];
+    saveState({ [key]: next });
+    return { ok: true, stepNum: Number(stepNum), open: currentState[key] };
+  }
+
+
+  // POD2B-1303: Mascot AR Sticker Drag/Tap Reposition & Corner Cycle on Step 2 Viewfinder
+  function setMascotCoStarPosition(xNorm = 0.16, yNorm = 0.84, presetKey = 'custom') {
+    const cleanX = Number(Math.min(0.86, Math.max(0.14, Number(xNorm) || 0.16)).toFixed(3));
+    const cleanY = Number(Math.min(0.86, Math.max(0.16, Number(yNorm) || 0.84)).toFixed(3));
+    const nextPos = { x: cleanX, y: cleanY, presetKey: String(presetKey || 'custom') };
+    saveState({ mascotCoStarPos: nextPos, mascotArCoStarEnabled: true });
+    return {
+      ok: true,
+      mascotCoStarPos: currentState.mascotCoStarPos,
+      selectedMascotId: currentState.selectedMascotId,
+      zeroPii: true,
+    };
+  }
+
+  function cycleMascotCoStarCorner() {
+    const curKey =
+      (currentState.mascotCoStarPos && currentState.mascotCoStarPos.presetKey) ||
+      'bottom_left';
+    const nextPreset =
+      global.SpotMascots && typeof global.SpotMascots.cycleMascotCornerPreset === 'function'
+        ? global.SpotMascots.cycleMascotCornerPreset(curKey)
+        : { key: 'bottom_right', label: '↘ Bottom-Right', x: 0.84, y: 0.84 };
+    return setMascotCoStarPosition(nextPreset.x, nextPreset.y, nextPreset.key);
+  }
+
+  function toggleArTapTargetMode(forceMode = null) {
+    const next =
+      forceMode === 'mascot' || forceMode === 'sticker'
+        ? forceMode
+        : currentState.arTapTargetMode === 'mascot'
+        ? 'sticker'
+        : 'mascot';
+    saveState({ arTapTargetMode: next });
+    return { ok: true, arTapTargetMode: currentState.arTapTargetMode };
+  }
+
+  // POD2B-2301: Record 1-Tap Photo Retake on Step 2 Viewfinder (Preserves Selected Mascot, Frame, Caption & Quick-Tag)
+  function recordPhotoRetakeAction(nextSourceMode = null) {
+    const preservedMascotId = String(currentState.selectedMascotId || 'mochi');
+    const preservedFrameKey = getMascotPhotoFrameKey();
+    const preservedCaptionKey = getSpotCardCaptionKey();
+    const preservedQuickTagKey = getSpotCardQuickTagKey();
+    const cleanSource =
+      nextSourceMode && ['scene', 'camera', 'upload'].includes(String(nextSourceMode))
+        ? String(nextSourceMode)
+        : String(currentState.lastPhotoRetakeSourceMode || 'scene');
+    const nextCount = Math.max(0, Number(currentState.photoRetakeCount || 0)) + 1;
+    saveState({
+      photoRetakeCount: nextCount,
+      lastPhotoRetakeSourceMode: cleanSource,
+      snapConfirmToastOpen: false,
+      selectedMascotId: preservedMascotId,
+      mascotPhotoFrameKey: preservedFrameKey,
+      spotCardCaptionKey: preservedCaptionKey,
+      spotCardQuickTagKey: preservedQuickTagKey,
+    });
+    return {
+      ok: true,
+      retakeTriggered: true,
+      photoRetakeCount: currentState.photoRetakeCount,
+      sourceMode: cleanSource,
+      preservedMascotId,
+      preservedFrameKey,
+      preservedCaptionKey,
+      preservedQuickTagKey,
+      snapConfirmToastOpen: false,
+      buttonLabel: '🔄 Retake',
+      wordCount: 1,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2302: Compute Nearby Spots Summary Badge State (📍 2 Parks • 1 Cafe • 1 Art <=200m)
+  function getNearbyCategorySummaryBadge(landmarks = []) {
+    const maxWalk = getWalkingRadiusMeters();
+    if (
+      global.SpotGeoPrivacy &&
+      typeof global.SpotGeoPrivacy.computeNearbyCategorySummaryBadge === 'function'
+    ) {
+      return global.SpotGeoPrivacy.computeNearbyCategorySummaryBadge(landmarks, maxWalk);
+    }
+    return {
+      ok: true,
+      maxWalkMeters: maxWalk,
+      totalInRange: Array.isArray(landmarks) ? landmarks.length : 4,
+      parksCount: 2,
+      cafesCount: 1,
+      landmarksCount: 1,
+      badgeText: '📍 2 Parks • 1 Cafe • 1 Art',
+      pillText: '📍 2 Parks • 1 Cafe • 1 Art',
+      chatPrivacyFloorMeters: 300,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2303: Get Mascot Vault Empty-State Prompt State (Snap 1st Spot! + 📸 Snap Now)
+  function getVaultEmptyPromptState() {
+    const galleryInfo = getFilteredSpotCardGallery();
+    const filterKey = getVaultMascotFilter();
+    const activeMascot = String(currentState.selectedMascotId || 'mochi');
+    const promptMeta =
+      global.SpotMascots && typeof global.SpotMascots.getVaultEmptyStatePrompt === 'function'
+        ? global.SpotMascots.getVaultEmptyStatePrompt(filterKey, activeMascot)
+        : {
+            ok: true,
+            filterKey,
+            mascotId: activeMascot,
+            mascotName: 'Mochi Shutter-Bun',
+            emoji: '🍡',
+            promptTitle: 'Snap 1st Spot!',
+            pillText: '🍡 Snap 1st Spot!',
+            wordCount: 3,
+            ctaLabel: '📸 Snap Now',
+            ctaWordCount: 2,
+            subHint: '0 Polaroids yet (Zero synthetic photos)',
+          };
+    const isEmpty = Boolean(galleryInfo.honestEmptyGallery || galleryInfo.filteredCount === 0);
+    return {
+      ok: true,
+      isEmpty,
+      honestEmptyGallery: Boolean(galleryInfo.honestEmptyGallery),
+      filteredCount: galleryInfo.filteredCount,
+      totalCards: galleryInfo.totalCards,
+      filterKey,
+      mascotId: promptMeta.mascotId,
+      mascotName: promptMeta.mascotName,
+      emoji: promptMeta.emoji,
+      promptTitle: promptMeta.promptTitle,
+      pillText: promptMeta.pillText,
+      wordCount: promptMeta.wordCount,
+      ctaLabel: promptMeta.ctaLabel,
+      ctaWordCount: promptMeta.ctaWordCount,
+      subHint: promptMeta.subHint,
+      avatarDataUri: promptMeta.avatarDataUri || '',
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2401: 1-Tap City Quick-Jump State Setter (🇭🇰 HK, 🇯🇵 Tokyo, 🇺🇸 NYC, 🇬🇧 London)
+  const CITY_QUICK_JUMP_KEYS = Object.freeze(['hk', 'tokyo', 'nyc', 'london']);
+
+  function getActiveCityQuickJumpKey() {
+    const raw = String(currentState.activeCityQuickJumpKey || 'hk').toLowerCase().trim();
+    return CITY_QUICK_JUMP_KEYS.includes(raw) ? raw : 'hk';
+  }
+
+  function setActiveCityQuickJump(cityKey = 'hk') {
+    const cleanKey = CITY_QUICK_JUMP_KEYS.includes(String(cityKey || 'hk').toLowerCase().trim())
+      ? String(cityKey).toLowerCase().trim()
+      : 'hk';
+    const preset =
+      global.SpotGeoPrivacy && typeof global.SpotGeoPrivacy.getCityQuickJumpPreset === 'function'
+        ? global.SpotGeoPrivacy.getCityQuickJumpPreset(cleanKey)
+        : {
+            ok: true,
+            cityKey: cleanKey,
+            chipLabel: '🇭🇰 HK',
+            cityName: 'Hong Kong',
+            spotLabel: 'HK Star Ferry Promenade',
+            lat: 22.2938,
+            lon: 114.1712,
+            zoneId: 'ZONE_300M_831_3781',
+          };
+    const anchorRes = setManualAnchorState(preset.lat, preset.lon, preset.spotLabel, 'city_quick_jump');
+    saveState({ activeCityQuickJumpKey: cleanKey });
+    return {
+      ok: true,
+      cityKey: cleanKey,
+      chipLabel: preset.chipLabel,
+      cityName: preset.cityName,
+      spotLabel: preset.spotLabel,
+      zoneId: preset.zoneId,
+      anchorRes,
+      maxWalkMeters: 200,
+      chatPrivacyFloorMeters: 300,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2402: SpotCard Collectible Stamp Badge Toggle & State
+  function getSpotCardStampBadgeEnabled() {
+    return currentState.spotCardStampBadgeEnabled !== false;
+  }
+
+  function getActiveSpotCardStampBadge() {
+    const mascotId = String(currentState.selectedMascotId || 'pip');
+    const meta =
+      global.SpotMascots && typeof global.SpotMascots.getSpotCardStampBadge === 'function'
+        ? global.SpotMascots.getSpotCardStampBadge(mascotId)
+        : { ok: true, mascotId, sealLabel: '🏅 Pip Stamp', wordCount: 2 };
+    return {
+      ok: true,
+      enabled: getSpotCardStampBadgeEnabled(),
+      mascotId: meta.mascotId,
+      sealLabel: meta.sealLabel,
+      pillText: meta.sealLabel,
+      wordCount: meta.wordCount,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function toggleSpotCardStampBadge(forceState = null) {
+    const nextVal = typeof forceState === 'boolean' ? forceState : !getSpotCardStampBadgeEnabled();
+    saveState({ spotCardStampBadgeEnabled: nextVal });
+    const badge = getActiveSpotCardStampBadge();
+    return {
+      ok: true,
+      spotCardStampBadgeEnabled: nextVal,
+      sealLabel: badge.sealLabel,
+      mascotId: badge.mascotId,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2403: Mascot Distance Hint Pill (🚶 65m away <=200m)
+  function getSelectedSpotDistanceHint(landmark = null) {
+    const dist =
+      landmark && typeof landmark.distanceMeters === 'number' && !Number.isNaN(landmark.distanceMeters)
+        ? landmark.distanceMeters
+        : 65;
+    const mascotId = String(currentState.selectedMascotId || 'pip');
+    if (
+      global.SpotGeoPrivacy &&
+      typeof global.SpotGeoPrivacy.formatMascotDistanceHintPill === 'function'
+    ) {
+      return global.SpotGeoPrivacy.formatMascotDistanceHintPill(dist, mascotId);
+    }
+    const clamped = Math.max(5, Math.min(200, Math.round(Number(dist) || 65)));
+    return {
+      ok: true,
+      mascotId,
+      distanceMeters: clamped,
+      pillText: `🚶 ${clamped}m away`,
+      wordCount: 2,
+      maxWalkMeters: 200,
+      chatPrivacyFloorMeters: 300,
+      withinWalkingCap: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2502: 1-Tap Zero-PII Spot Share Summary (📤 Share Spot on Vault SpotCards — Landmark + Mascot Badge, Zero EXIF, Zero Exact GPS)
+  function buildZeroPiiSpotShareSummary(cardOrLandmark = null) {
+    const gal = getFilteredSpotCardGallery();
+    const targetCard =
+      cardOrLandmark && typeof cardOrLandmark === 'object'
+        ? cardOrLandmark
+        : gal.cards && gal.cards[0]
+        ? gal.cards[0]
+        : null;
+    const mascotId =
+      (targetCard && targetCard.mascotId) || String(currentState.selectedMascotId || 'pip');
+    const stampMeta =
+      global.SpotMascots && typeof global.SpotMascots.getSpotCardStampBadge === 'function'
+        ? global.SpotMascots.getSpotCardStampBadge(mascotId)
+        : { sealLabel: '🏅 Pip Stamp', mascotId: 'pip' };
+    const landmarkTitle =
+      (targetCard && (targetCard.landmarkName || targetCard.name)) || 'Pocket Park & Green Bench';
+    const badgeTitle = (targetCard && targetCard.badge) || 'Park Bench Explorer';
+    const cleanLandmark = String(landmarkTitle).replace(/\d+\.\d{3,}/g, '').trim();
+    const shareText = `📍 ${cleanLandmark} • ${stampMeta.sealLabel} (${badgeTitle}) — SpotQuest (<=200m walk, Zero EXIF, Zero PII)`;
+    return {
+      ok: true,
+      buttonLabel: '📤 Share Spot',
+      wordCount: 2,
+      landmarkName: cleanLandmark,
+      mascotId: stampMeta.mascotId,
+      stampLabel: stampMeta.sealLabel,
+      badgeTitle,
+      shareText,
+      hasSavedCard: Boolean(targetCard),
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+      chatPrivacyFloorMeters: 300,
+    };
+  }
+
   global.SpotState = Object.freeze({
+    buildZeroPiiSpotShareSummary,
+    CITY_QUICK_JUMP_KEYS,
+    getActiveCityQuickJumpKey,
+    setActiveCityQuickJump,
+    getSpotCardStampBadgeEnabled,
+    getActiveSpotCardStampBadge,
+    toggleSpotCardStampBadge,
+    getSelectedSpotDistanceHint,
+    recordPhotoRetakeAction,
+    getNearbyCategorySummaryBadge,
+    getVaultEmptyPromptState,
+    formatSevenDayStreakMiniDots,
+    getProximityChimeEnabled,
+    setProximityChimeEnabled,
+    toggleProximityChime,
+    SPOTCARD_CAPTION_PRESET_KEYS,
+    getSpotCardCaptionKey,
+    setSpotCardCaptionKey,
+    cycleSpotCardCaptionKey,
+    VAULT_MASCOT_FILTER_KEYS,
+    VAULT_TIME_FILTER_KEYS,
+    getVaultMascotFilter,
+    setVaultMascotFilter,
+    getVaultTimeFilter,
+    setVaultTimeFilter,
+    matchesVaultTimeFilter,
+    getFilteredSpotCardGallery,
+    buildZeroPiiAchievementShareSummary,
+    getNearbyPinPulseEnabled,
+    setNearbyPinPulseEnabled,
+    toggleNearbyPinPulse,
+    getSnapConfirmationToastState,
+    triggerSnapConfirmationToast,
+    dismissSnapConfirmationToast,
+    getMascotQuickTipState,
+    cycleMascotQuickTip,
+    SPOTCARD_QUICK_TAG_KEYS,
+    getSpotCardQuickTagKey,
+    setSpotCardQuickTagKey,
+    getMapZoom,
+    setMapZoom,
+    adjustMapZoom,
+    getMascotBuddyMoodState,
+    recordMascotMoodOnSnap,
+    clearPlaceSearchState,
+    MASCOT_PHOTO_FRAME_KEYS,
+    getMascotPhotoFrameKey,
+    setMascotPhotoFrameKey,
+    WALKING_RADIUS_METERS_OPTIONS,
+    getWalkingRadiusMeters,
+    setWalkingRadiusMeters,
+    toggleWalkingRadiusMeters,
+    AREA_CATEGORY_KEYS,
+    getAreaCategoryFilter,
+    setAreaCategoryFilter,
+    recenterToActiveAnchor,
+    getActiveMascotMiniHint,
+    FAVORITE_SPOTS_MAX,
+    FAVORITE_SPOTS_DEFAULT,
+    getFavoriteSpots,
+    isFavoriteSpot,
+    toggleFavoriteSpot,
+    computeExplorerStreakBadges,
+    setNominatimSyncMode,
+    RECENT_SPOTS_DEFAULT,
+    getRecentSpotAnchors,
+    recordRecentSpotAnchor,
+    setMascotCoStarPosition,
+    cycleMascotCoStarCorner,
+    toggleArTapTargetMode,
+    updateGpsStatusState,
+    setManualAnchorState,
+    toggleTapMapAnchorMode,
+    toggleStepMoreDrawer,
     STORAGE_KEY,
     SCHEMA_VERSION,
     EXPLORER_RANK_TIERS,

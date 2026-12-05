@@ -1,4 +1,4 @@
-// Version: 2.1.0 | Last Modified: 2026-11-28 11:36 HKT | Build: 20261128_1136
+// Version: 2.15.0 | Last Modified: 2026-12-03 23:20 HKT | Build: 20261205_1125 | v2.15.0 (20261205_1125): POD2B-2301 1-Tap Photo Retake Pill (🔄 Retake), POD2B-2302 Nearby Spots Summary Badge (📍 2 Parks • 1 Cafe • 1 Art), POD2B-2303 Mascot Vault Empty-State Prompt (Snap 1st Spot! + 📸 Snap Now), POD2B-2304/2305 Automated Gate | v2.15.0 (20261205_1125): POD2B-2401 1-Tap City Quick-Jump Chips (🇭🇰 HK, 🇯🇵 Tokyo, 🇺🇸 NYC, 🇬🇧 London), POD2B-2402 SpotCard Collectible Stamp Badge (🏅 Pip Stamp), POD2B-2403 Mascot Distance Hint Pill (🚶 65m away), POD2B-2404/2405 Automated Gate | v2.15.0 (20261205_1125): POD2B-HOTFIX-01 (P0-20261205-01 mascotCoStarId fix), POD2B-2501 1-Tap Weekend Walk Filter Chip (🚶 Weekend), POD2B-2502 1-Tap Zero-PII Spot Share Summary (📤 Share Spot), POD2B-2503/2504 Node VM initApp() E2E Gate
 // Module: js/mapRadar.js — Real Interactive OpenStreetMap Slippy Tile Map (Pan/Zoom/Web Mercator) + 200m Walking Mini-Mission Ring & Live Overpass POI Pins + Offline Vector Fallback (Ronan Sterling-Kwan 15 & Kai Lindqvist 17)
 (function (global) {
   'use strict';
@@ -40,6 +40,25 @@
       x: Math.round(width / 2 + (ptPxX - centerPxX)),
       y: Math.round(height / 2 + (ptPxY - centerPxY)),
     };
+  }
+
+
+  // POD2B-1202: Convert Map Click/Tap Pixels to Exact (lat, lon) Coordinates
+  function canvasPixelsToCoords(clickX, clickY, width, height, viewState = null) {
+    const w = Number(width) || 860;
+    const h = Number(height) || 520;
+    const centerLat = viewState && viewState.centerLat ? Number(viewState.centerLat) : 22.2938;
+    const centerLon = viewState && viewState.centerLon ? Number(viewState.centerLon) : 114.1712;
+    const zoom = viewState && viewState.zoom ? Number(viewState.zoom) : 16;
+
+    const dxPx = (Number(clickX) || w / 2) - w / 2;
+    const dyPx = (Number(clickY) || h / 2) - h / 2;
+    const tileX = lonToTileX(centerLon, zoom) + dxPx / 256;
+    const tileY = latToTileY(centerLat, zoom) + dyPx / 256;
+
+    const lat = Number(Math.min(85, Math.max(-85, tileYToLat(tileY, zoom))).toFixed(5));
+    const lon = Number(Math.min(180, Math.max(-180, tileXToLon(tileX, zoom))).toFixed(5));
+    return { ok: true, lat, lon, zoom };
   }
 
   function panCenterByPixels(centerLat, centerLon, zoom, dxPx, dyPx) {
@@ -84,7 +103,7 @@
             img.onerror = () => {
               entry.error = true;
             };
-            img.src = `https://tile.openstreetmap.org/${key}.png`;
+            img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${wrappedTx}`;
           }
           if (entry.loaded && typeof ctx.drawImage === 'function') {
             try {
@@ -237,6 +256,18 @@
       ctx.strokeStyle = color;
       ctx.stroke();
 
+      // POD2B-2101: Subtle <=200m In-Range Pin Pulse Visual Halo
+      const pinDistMeters = Number.isFinite(Number(lm.distanceMeters)) ? Number(lm.distanceMeters) : (lm.missionCategory === 'mini' ? 85 : 450);
+      if (pinDistMeters <= 200) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, isSelected ? 30 : 23, 0, Math.PI * 2);
+        ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.72)' : 'rgba(16, 185, 129, 0.58)';
+        ctx.lineWidth = isSelected ? 2.5 : 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, isSelected ? 10 : 7, 0, Math.PI * 2);
       ctx.fillStyle = color;
@@ -262,17 +293,44 @@
       hitRegions.push({ id: lm.id, x: pt.x, y: pt.y, radius: 42 });
     });
 
-    // Top-left Live Map Status HUD
+    // Top-left Crisp Map Status HUD (POD2B-1202 / POD2B-1203)
     ctx.fillStyle = 'rgba(7, 11, 20, 0.86)';
-    ctx.fillRect(10, 10, 480, 26);
+    ctx.fillRect(10, 10, 390, 26);
     ctx.textAlign = 'left';
     ctx.font = '700 11px JetBrains Mono, monospace';
     ctx.fillStyle = '#4ade80';
-    const catLabel = categoryFilter === 'mini' ? 'WALKING MINI-MISSIONS (<=200M)' : categoryFilter === 'big' ? 'CITY-WIDE BIG MISSIONS' : 'ALL MISSIONS';
-    ctx.fillText(`${catLabel} • Z${zoom} • ${landmarks.length} SPOTS • 300M CHAT PRIVACY`, 18, 27);
+    const selectedLmObj = landmarks.find((l) => l && l.id === selectedLandmarkId) || landmarks[0];
+    const selDist = selectedLmObj && Number.isFinite(Number(selectedLmObj.distanceMeters)) ? Math.round(Number(selectedLmObj.distanceMeters)) : 55;
+    const pulseBadge = selDist <= 200 ? '🟢 IN RANGE' : '🚶 WALK CLOSER';
+    ctx.fillText(`${pulseBadge} (${selDist}M) • TAP MAP TO SET SPOT • <=200M RING`, 18, 27);
 
     lastHitRegions = hitRegions;
     return { ok: true, hitRegions, osmTilesRendered, zoom, walkRadiusPx };
+  }
+
+  // POD2B-2101: Compute Nearby In-Range Pin Pulse State (<=200m Visual Halo)
+  function computeInRangePinPulseState(landmarks = [], walkingRadiusMeters = 200, reducedMotion = false, pulseEnabled = true) {
+    const maxWalkMeters = Math.min(200, Math.max(50, Number(walkingRadiusMeters) || 200));
+    const list = Array.isArray(landmarks) ? landmarks : [];
+    const inRangePins = list.filter((lm) => {
+      if (!lm) return false;
+      const dist = Number(lm.distanceMeters);
+      return Number.isFinite(dist) ? dist <= maxWalkMeters : lm.missionCategory === 'mini';
+    });
+    const isPulseActive = Boolean(pulseEnabled) && !Boolean(reducedMotion) && inRangePins.length > 0;
+    return {
+      ok: true,
+      inRangePinIds: inRangePins.map((l) => String(l.id || '')),
+      inRangeCount: inRangePins.length,
+      maxWalkMeters,
+      pulseEnabled: Boolean(pulseEnabled),
+      reducedMotion: Boolean(reducedMotion),
+      pulseActive: isPulseActive,
+      haloRadiusPx: 28,
+      pillText: `🟢 ${inRangePins.length} In-Range (<=${maxWalkMeters}m)`,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
   }
 
   function findLandmarkAtPoint(hitRegions, clickX, clickY) {
@@ -297,6 +355,8 @@
   }
 
   global.SpotMapRadar = Object.freeze({
+    computeInRangePinPulseState,
+    canvasPixelsToCoords,
     lonToTileX,
     latToTileY,
     projectCoordsToCanvas,

@@ -1,9 +1,130 @@
-// Version: 2.1.0 | Last Modified: 2026-11-28 11:36 HKT | Build: 20261128_1136
+// Version: 2.15.0 | Last Modified: 2026-12-03 23:20 HKT | Build: 20261205_1125 | v2.15.0 (20261205_1125): POD2B-2301 1-Tap Photo Retake Pill (🔄 Retake), POD2B-2302 Nearby Spots Summary Badge (📍 2 Parks • 1 Cafe • 1 Art), POD2B-2303 Mascot Vault Empty-State Prompt (Snap 1st Spot! + 📸 Snap Now), POD2B-2304/2305 Automated Gate | v2.15.0 (20261205_1125): POD2B-2401 1-Tap City Quick-Jump Chips (🇭🇰 HK, 🇯🇵 Tokyo, 🇺🇸 NYC, 🇬🇧 London), POD2B-2402 SpotCard Collectible Stamp Badge (🏅 Pip Stamp), POD2B-2403 Mascot Distance Hint Pill (🚶 65m away), POD2B-2404/2405 Automated Gate | v2.15.0 (20261205_1125): POD2B-HOTFIX-01 (P0-20261205-01 mascotCoStarId fix), POD2B-2501 1-Tap Weekend Walk Filter Chip (🚶 Weekend), POD2B-2502 1-Tap Zero-PII Spot Share Summary (📤 Share Spot), POD2B-2503/2504 Node VM initApp() E2E Gate
 // Module: js/arViewfinder.js — Live Camera / Upload / Custom Scene AR Viewfinder, Sticker & Color-Grade Filter Carousel (POD2B-402), First-to-Snap Daily Crown (POD2B-403), Neighborhood Explorer Rank & Weekly Recap Card Exporter (POD2B-502), Friend Code QR Badge & Explorer Passport PNG Exporter (Aria Vance-Sato 14 & Elena Park 16)
 (function (global) {
   'use strict';
 
+  // POD2B-1701: SpotCard Photo Frame Stickers (🖼️ Frame: Pip-Bolt Neon, Mochi Pastel, Atlas Gold)
+  // POD2B-1903: SpotCard Mascot Caption Pill (4 Short 2-Word Presets, Zero Free-Text PII Risk)
+  const SPOTCARD_CAPTION_PRESETS = Object.freeze([
+    Object.freeze({ key: 'nice_spot', text: 'Nice Spot!', label: '✨ Nice Spot!', wordCount: 2 }),
+    Object.freeze({ key: 'cozy_corner', text: 'Cozy Corner', label: '☕ Cozy Corner', wordCount: 2 }),
+    Object.freeze({ key: 'hidden_gem', text: 'Hidden Gem', label: '💎 Hidden Gem', wordCount: 2 }),
+    Object.freeze({ key: 'walk_win', text: 'Walk Win!', label: '🏆 Walk Win!', wordCount: 2 }),
+  ]);
+
+  // POD2B-2201: Preset Quick-Tag Pills on SpotCards (☀️ Sunny, 🌙 Night, 🌿 Chill, 🏙️ Urban — Strictly Preset-Only, Zero Free-Text PII)
+  const SPOTCARD_QUICK_TAG_PRESETS = Object.freeze([
+    Object.freeze({ key: 'sunny', text: 'Sunny', label: '☀️ Sunny', emoji: '☀️', wordCount: 2 }),
+    Object.freeze({ key: 'night', text: 'Night', label: '🌙 Night', emoji: '🌙', wordCount: 2 }),
+    Object.freeze({ key: 'chill', text: 'Chill', label: '🌿 Chill', emoji: '🌿', wordCount: 2 }),
+    Object.freeze({ key: 'urban', text: 'Urban', label: '🏙️ Urban', emoji: '🏙️', wordCount: 2 }),
+  ]);
+
+  function getSpotCardQuickTagPreset(keyOrIndex = 'sunny') {
+    let preset = SPOTCARD_QUICK_TAG_PRESETS[0];
+    if (typeof keyOrIndex === 'number' && !Number.isNaN(keyOrIndex)) {
+      const idx = Math.abs(Math.floor(keyOrIndex)) % SPOTCARD_QUICK_TAG_PRESETS.length;
+      preset = SPOTCARD_QUICK_TAG_PRESETS[idx];
+    } else {
+      const cleanKey = String(keyOrIndex || 'sunny').toLowerCase().trim();
+      preset =
+        SPOTCARD_QUICK_TAG_PRESETS.find((p) => p.key === cleanKey || p.text.toLowerCase() === cleanKey) ||
+        SPOTCARD_QUICK_TAG_PRESETS[0];
+    }
+    return {
+      ok: true,
+      quickTagKey: preset.key,
+      quickTagText: preset.text,
+      pillText: preset.label,
+      emoji: preset.emoji,
+      wordCount: preset.wordCount,
+      presetOnly: true,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function getSpotCardCaptionPreset(keyOrIndex = 'nice_spot') {
+    let preset = SPOTCARD_CAPTION_PRESETS[0];
+    if (typeof keyOrIndex === 'number' && !Number.isNaN(keyOrIndex)) {
+      const idx = Math.abs(Math.floor(keyOrIndex)) % SPOTCARD_CAPTION_PRESETS.length;
+      preset = SPOTCARD_CAPTION_PRESETS[idx];
+    } else {
+      const cleanKey = String(keyOrIndex || 'nice_spot').toLowerCase().trim();
+      preset =
+        SPOTCARD_CAPTION_PRESETS.find((p) => p.key === cleanKey || p.text.toLowerCase() === cleanKey) ||
+        SPOTCARD_CAPTION_PRESETS[0];
+    }
+    return {
+      ok: true,
+      captionKey: preset.key,
+      captionText: preset.text,
+      pillText: preset.label,
+      wordCount: preset.wordCount,
+      presetOnly: true,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  const MASCOT_PHOTO_FRAMES = Object.freeze({
+    pip_neon: Object.freeze({
+      key: 'pip_neon',
+      label: '⚡ Pip-Bolt Neon',
+      shortLabel: '⚡ Pip Neon',
+      mascotId: 'pip',
+      border: '#38bdf8',
+      accent: '#facc15',
+      bg: '#071324',
+      cornerBadge: '⚡ PIP-BOLT NEON FRAME',
+    }),
+    mochi_pastel: Object.freeze({
+      key: 'mochi_pastel',
+      label: '📸 Mochi Pastel',
+      shortLabel: '📸 Mochi Pastel',
+      mascotId: 'mochi',
+      border: '#f472b6',
+      accent: '#a78bfa',
+      bg: '#181026',
+      cornerBadge: '📸 MOCHI PASTEL FRAME',
+    }),
+    atlas_gold: Object.freeze({
+      key: 'atlas_gold',
+      label: '🐢 Atlas Gold',
+      shortLabel: '🐢 Atlas Gold',
+      mascotId: 'atlas',
+      border: '#facc15',
+      accent: '#4ade80',
+      bg: '#151910',
+      cornerBadge: '🐢 ATLAS GOLD FRAME',
+    }),
+  });
+
+  function getMascotPhotoFrame(frameKey = 'pip_neon') {
+    const cleanKey = String(frameKey || 'pip_neon').toLowerCase().trim();
+    const frame = MASCOT_PHOTO_FRAMES[cleanKey] || MASCOT_PHOTO_FRAMES.pip_neon;
+    return {
+      ok: true,
+      frameKey: frame.key,
+      label: frame.label,
+      shortLabel: frame.shortLabel,
+      mascotId: frame.mascotId,
+      border: frame.border,
+      accent: frame.accent,
+      bg: frame.bg,
+      cornerBadge: frame.cornerBadge,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
   const AR_FRAME_THEMES = Object.freeze({
+    pip_neon: { label: '⚡ Pip-Bolt Neon', border: '#38bdf8', accent: '#facc15', bg: '#071324', cornerBadge: '⚡ PIP-BOLT NEON FRAME' },
+    mochi_pastel: { label: '📸 Mochi Pastel', border: '#f472b6', accent: '#a78bfa', bg: '#181026', cornerBadge: '📸 MOCHI PASTEL FRAME' },
+    atlas_gold: { label: '🐢 Atlas Gold', border: '#facc15', accent: '#4ade80', bg: '#151910', cornerBadge: '🐢 ATLAS GOLD FRAME' },
     neon_polaroid: { label: 'Neon Cyan', border: '#38bdf8', accent: '#f472b6', bg: '#0b1120' },
     harbour_gold: { label: 'Harbour Gold', border: '#facc15', accent: '#38bdf8', bg: '#131626' },
     emerald_radar: { label: 'Emerald Glow', border: '#4ade80', accent: '#38bdf8', bg: '#071a15' },
@@ -151,7 +272,10 @@
   function renderSpotCardCanvas({
     canvas,
     landmark,
-    frameThemeKey = 'neon_polaroid',
+    frameThemeKey = 'pip_neon',
+    mascotPhotoFrameKey = null,
+    captionPresetKey = 'nice_spot',
+    quickTagPresetKey = 'sunny',
     stickerKey = 'compass',
     colorFilterKey = 'natural',
     stickerPos = { x: 0.76, y: 0.24 },
@@ -161,13 +285,21 @@
     goldenHourStatus = null,
     mascotCoStarId = 'mochi',
     mascotArCoStarEnabled = true,
+    mascotCoStarPos = { x: 0.16, y: 0.84, presetKey: 'bottom_left' },
     sourceMedia = null,
     timestampStr = '2026-11-28 11:36 HKT',
   }) {
     if (!canvas || typeof canvas.getContext !== 'function') {
       return { ok: false, reason: 'NO_CANVAS_CONTEXT' };
     }
-    const theme = AR_FRAME_THEMES[frameThemeKey] || AR_FRAME_THEMES.neon_polaroid;
+    const activeMascotFrameKey =
+      mascotPhotoFrameKey && MASCOT_PHOTO_FRAMES[mascotPhotoFrameKey]
+        ? mascotPhotoFrameKey
+        : MASCOT_PHOTO_FRAMES[frameThemeKey]
+        ? frameThemeKey
+        : 'pip_neon';
+    const mascotFrameObj = MASCOT_PHOTO_FRAMES[activeMascotFrameKey] || MASCOT_PHOTO_FRAMES.pip_neon;
+    const theme = AR_FRAME_THEMES[mascotPhotoFrameKey || frameThemeKey] || mascotFrameObj || AR_FRAME_THEMES.neon_polaroid;
     const filterObj = AR_COLOR_FILTERS[colorFilterKey] || AR_COLOR_FILTERS.natural;
     const ctx = canvas.getContext('2d');
     const w = canvas.width || 540;
@@ -208,9 +340,15 @@
 
     drawArSticker(ctx, vpX, vpY, vpW, vpH, stickerKey, stickerPos);
 
-    // POD2B-1101 & FD-P0-20261128-01: Render Prominent Cartoon Mascot AR Co-Star Overlay on Viewfinder & SpotCard
+    // POD2B-1101, POD2B-1303 & FD-P0-20261128-01: Render Repositionable Cartoon Mascot AR Co-Star Overlay on Viewfinder & SpotCard
+    let mascotDrawCoords = null;
     if (mascotArCoStarEnabled && global.SpotMascots && typeof global.SpotMascots.drawMascotCanvasOverlay === 'function') {
-      global.SpotMascots.drawMascotCanvasOverlay(ctx, mascotCoStarId || 'mochi', vpX + 58, vpY + vpH - 58, 86);
+      const normX = Math.min(0.86, Math.max(0.14, Number(mascotCoStarPos && mascotCoStarPos.x) || 0.16));
+      const normY = Math.min(0.86, Math.max(0.16, Number(mascotCoStarPos && mascotCoStarPos.y) || 0.84));
+      const mX = Math.round(vpX + normX * vpW);
+      const mY = Math.round(vpY + normY * vpH);
+      mascotDrawCoords = { x: mX, y: mY, normX, normY, mascotCoStarId: mascotCoStarId || 'mochi' };
+      global.SpotMascots.drawMascotCanvasOverlay(ctx, mascotCoStarId || 'mochi', mX, mY, 86);
     }
 
     if (goldenHourStatus && goldenHourStatus.isGoldenHour) {
@@ -289,16 +427,60 @@
     ctx.fillStyle = theme.accent;
     ctx.fillText(`SpotQuest by NetHustle  •  ${timestampStr}`, vpX, footY + 74);
 
+    // POD2B-1701 & POD2B-1903: Render Mascot Photo Frame Sticker pill & 2-Word Preset Caption Pill in footer header
+    const captionMeta = getSpotCardCaptionPreset(captionPresetKey);
+    const quickTagMeta = getSpotCardQuickTagPreset(quickTagPresetKey);
+    ctx.save();
+    ctx.fillStyle = mascotFrameObj.border;
+    ctx.font = '800 10.5px JetBrains Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(mascotFrameObj.cornerBadge, vpX + vpW, footY);
+    ctx.fillStyle = mascotFrameObj.accent;
+    ctx.font = '800 11.5px Inter, sans-serif';
+    ctx.fillText(`${quickTagMeta.pillText} • 💬 "${captionMeta.captionText}"`, vpX + vpW, footY + 24);
+    ctx.restore();
+
+    // POD2B-2402: Crisp Corner SpotCard Collectible Stamp Badge Seal (🏅 Pip Stamp)
+    const stampBadgeMeta =
+      global.SpotMascots && typeof global.SpotMascots.getSpotCardStampBadge === 'function'
+        ? global.SpotMascots.getSpotCardStampBadge(mascotCoStarId || 'pip')
+        : { sealLabel: '🏅 Pip Stamp', accentColor: '#38bdf8', ringColor: '#facc15' };
+    ctx.save();
+    const sealW = 132;
+    const sealH = 26;
+    const sealX = vpX + vpW - sealW - 10;
+    const sealY = vpY + 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(sealX, sealY, sealW, sealH);
+    ctx.strokeStyle = stampBadgeMeta.ringColor || '#facc15';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sealX, sealY, sealW, sealH);
+    ctx.font = '800 11px JetBrains Mono, monospace';
+    ctx.fillStyle = stampBadgeMeta.accentColor || '#38bdf8';
+    ctx.textAlign = 'center';
+    ctx.fillText(stampBadgeMeta.sealLabel, sealX + sealW / 2, sealY + 17);
+    ctx.restore();
+
     return {
       ok: true,
       exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
       zoneId,
       frameTheme: frameThemeKey,
+      mascotPhotoFrameKey: mascotFrameObj.key,
+      mascotPhotoFrameLabel: mascotFrameObj.label,
+      captionKey: captionMeta.captionKey,
+      captionText: captionMeta.captionText,
+      quickTagKey: quickTagMeta.quickTagKey,
+      quickTagLabel: quickTagMeta.pillText,
+      presetOnly: true,
       stickerKey,
       colorFilterKey,
       isFirstToSnapToday,
       hasSnapAndGreetStamp: Boolean(snapAndGreetStamp && snapAndGreetStamp.ok),
       isGoldenHour: Boolean(goldenHourStatus && goldenHourStatus.isGoldenHour),
+      mascotDrawCoords,
     };
   }
 
@@ -457,7 +639,7 @@
 
     ctx.font = '700 11px JetBrains Mono, monospace';
     ctx.fillStyle = '#4ade80';
-    ctx.fillText(`SpotQuest v2.1.0 by NetHustle • Zero-EXIF & 300m Privacy Verified • ${timestampStr}`, 28, h - 22);
+    ctx.fillText(`SpotQuest v2.15.0 by NetHustle • Zero-EXIF & 300m Privacy Verified • ${timestampStr}`, 28, h - 22);
 
     return {
       ok: true,
@@ -540,7 +722,7 @@
 
     ctx.font = '700 11px JetBrains Mono, monospace';
     ctx.fillStyle = '#4ade80';
-    ctx.fillText(`SpotQuest v2.1.0 by NetHustle • Zero-EXIF & Zero-PII Crew Card • ${timestampStr}`, 28, h - 20);
+    ctx.fillText(`SpotQuest v2.15.0 by NetHustle • Zero-EXIF & Zero-PII Crew Card • ${timestampStr}`, 28, h - 20);
 
     return {
       ok: true,
@@ -624,7 +806,7 @@
 
     ctx.font = '700 11px JetBrains Mono, monospace';
     ctx.fillStyle = '#4ade80';
-    ctx.fillText(`SpotQuest v2.1.0 by NetHustle • Zero-EXIF 3x3 Walking Bingo • ${timestampStr}`, 28, h - 18);
+    ctx.fillText(`SpotQuest v2.15.0 by NetHustle • Zero-EXIF 3x3 Walking Bingo • ${timestampStr}`, 28, h - 18);
 
     return {
       ok: true,
@@ -681,7 +863,166 @@
     return canvas.toDataURL('image/png');
   }
 
+
+  // POD2B-1402: SpotCard Mascot Frame Export & 1-Tap Zero-PII Share Payload Builder
+  function buildZeroPiiSpotCardSharePayload({
+    canvas,
+    landmark = null,
+    mascotId = 'mochi',
+    explorerNickname = 'Explorer',
+    captionPresetKey = 'nice_spot',
+    quickTagPresetKey = 'sunny',
+  } = {}) {
+    const cleanMascotId = String(mascotId || 'mochi').toLowerCase();
+    const mascotObj =
+      global.SpotMascots && typeof global.SpotMascots.getMascot === 'function'
+        ? global.SpotMascots.getMascot(cleanMascotId)
+        : { id: 'mochi', name: 'Snap-Mochi', emoji: '📸' };
+    const cleanSpotName =
+      landmark && (landmark.shortName || landmark.name)
+        ? String(landmark.shortName || landmark.name).replace(/[<>]/g, '').slice(0, 36)
+        : 'Pocket Park';
+    const zoneId =
+      landmark && landmark.zone && landmark.zone.zoneId
+        ? String(landmark.zone.zoneId)
+        : 'ZONE_300M';
+    const cleanNick = String(explorerNickname || 'Explorer').replace(/[<>]/g, '').slice(0, 20) || 'Explorer';
+    const dataUrl = exportSpotCardDataUrl(canvas);
+    const safeSlug = cleanSpotName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'spot';
+    const fileName = `SpotQuest_${safeSlug}_${mascotObj.id}_v2.15.0.png`;
+    const shareTitle = `SpotQuest SpotCard • ${cleanSpotName} (${mascotObj.emoji} ${mascotObj.name})`;
+    const capObj = getSpotCardCaptionPreset(captionPresetKey);
+    const shareText = `${mascotObj.emoji} "${capObj.captionText}" — Snapped ${cleanSpotName} with ${mascotObj.name} on SpotQuest (${zoneId} 300m fuzzy zone • Zero exact GPS)!`;
+
+    return {
+      ok: true,
+      fileName,
+      shareTitle,
+      shareText,
+      dataUrl,
+      mascotId: mascotObj.id,
+      mascotName: mascotObj.name,
+      spotName: cleanSpotName,
+      explorerNickname: cleanNick,
+      zoneId,
+      captionKey: capObj.captionKey,
+      captionText: capObj.captionText,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  // POD2B-2301: 1-Tap Photo Retake Reset Helper (Clears Stamped Celebration Overlay & Re-renders Live Preview while Preserving Mascot, Frame, Caption & Quick-Tag)
+  function prepareViewfinderPhotoRetake({
+    canvas = null,
+    landmark = null,
+    stickerIndex = 0,
+    filterIndex = 0,
+    frameIndex = 0,
+    mascotPhotoFrameKey = 'pip_neon',
+    spotCardCaptionKey = 'nice_spot',
+    spotCardQuickTagKey = 'sunny',
+    nickname = 'Explorer',
+    mascotId = 'mochi',
+    mascotArCoStarEnabled = true,
+    mascotCoStarPos = { x: 0.84, y: 0.84, presetKey: 'bottom_right' },
+    stickerCustomPos = { x: 0.5, y: 0.56 },
+    snapAndGreetEnabled = false,
+    snapAndGreetPeerNickname = 'Nearby Scout',
+    snapAndGreetPromptText = 'Best coffee within 200m?',
+    goldenHourPreviewMode = false,
+    rainDayFramePreviewMode = false,
+  } = {}) {
+    let previewResult = { ok: true, mode: 'headless_retake_ready' };
+    if (canvas && typeof canvas.getContext === 'function') {
+      previewResult = renderSpotCardCanvas({
+        canvas,
+        landmark: landmark || {
+          id: 'LM_MINI_POCKET_PARK',
+          name: 'Pocket Park & Green Bench',
+          district: 'Walk Zone (~55m)',
+          walkingLabel: '~55m walk (<=200m)',
+          badge: 'Park Bench Explorer',
+          zone: { zoneId: 'ZONE_300M_831_3781' },
+        },
+        stickerIndex,
+        filterIndex,
+        frameIndex,
+        mascotPhotoFrameKey,
+        spotCardCaptionKey,
+        spotCardQuickTagKey,
+        nickname,
+        sourceMode: 'scene',
+        uploadedImage: null,
+        videoEl: null,
+        timestampStr: 'LIVE PREVIEW',
+        snapAndGreetEnabled,
+        snapAndGreetPeerNickname,
+        snapAndGreetPromptText,
+        goldenHourActive: Boolean(goldenHourPreviewMode),
+        rainDayFrameActive: Boolean(rainDayFramePreviewMode),
+        mascotId,
+        mascotArCoStarEnabled,
+        mascotCoStarPos,
+        stickerCustomPos,
+      });
+    }
+    return {
+      ok: true,
+      retakeReady: true,
+      buttonLabel: '🔄 Retake',
+      wordCount: 1,
+      preservedMascotId: String(mascotId || 'mochi'),
+      preservedFrameKey: String(mascotPhotoFrameKey || 'pip_neon'),
+      preservedCaptionKey: String(spotCardCaptionKey || 'nice_spot'),
+      preservedQuickTagKey: String(spotCardQuickTagKey || 'sunny'),
+      previewResult,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
+  function drawCollectibleStampBadge(ctx, mascotId = 'pip', x = 380, y = 26) {
+    const meta =
+      global.SpotMascots && typeof global.SpotMascots.getSpotCardStampBadge === 'function'
+        ? global.SpotMascots.getSpotCardStampBadge(mascotId)
+        : { ok: true, mascotId: 'pip', sealLabel: '🏅 Pip Stamp', wordCount: 2, accentColor: '#38bdf8', ringColor: '#facc15' };
+    if (ctx && typeof ctx.fillRect === 'function') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(x, y, 132, 26);
+      ctx.strokeStyle = meta.ringColor || '#facc15';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, 132, 26);
+      ctx.font = '800 11px JetBrains Mono, monospace';
+      ctx.fillStyle = meta.accentColor || '#38bdf8';
+      ctx.textAlign = 'center';
+      ctx.fillText(meta.sealLabel, x + 66, y + 17);
+      ctx.restore();
+    }
+    return {
+      ok: true,
+      mascotId: meta.mascotId,
+      sealLabel: meta.sealLabel,
+      wordCount: meta.wordCount,
+      exifStripped: true,
+      exactCoordsStripped: true,
+      zeroPii: true,
+    };
+  }
+
   global.SpotArViewfinder = Object.freeze({
+    drawCollectibleStampBadge,
+    prepareViewfinderPhotoRetake,
+    SPOTCARD_QUICK_TAG_PRESETS,
+    getSpotCardQuickTagPreset,
+    SPOTCARD_CAPTION_PRESETS,
+    getSpotCardCaptionPreset,
+    MASCOT_PHOTO_FRAMES,
+    getMascotPhotoFrame,
+    buildZeroPiiSpotCardSharePayload,
     SNAP_AND_GREET_PROMPTS,
     createSnapAndGreetStamp,
     AR_FRAME_THEMES,

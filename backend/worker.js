@@ -1,4 +1,4 @@
-// Version: 2.1.0 | Last Modified: 2026-11-28 11:36 HKT | Build: 20261128_1136
+// Version: 2.15.0 | Last Modified: 2026-12-03 23:20 HKT | Build: 20261205_1125 | v2.15.0 (20261205_1125): POD2B-2301 1-Tap Photo Retake Pill (🔄 Retake), POD2B-2302 Nearby Spots Summary Badge (📍 2 Parks • 1 Cafe • 1 Art), POD2B-2303 Mascot Vault Empty-State Prompt (Snap 1st Spot! + 📸 Snap Now), POD2B-2304/2305 Automated Gate | v2.15.0 (20261205_1125): POD2B-2401 1-Tap City Quick-Jump Chips (🇭🇰 HK, 🇯🇵 Tokyo, 🇺🇸 NYC, 🇬🇧 London), POD2B-2402 SpotCard Collectible Stamp Badge (🏅 Pip Stamp), POD2B-2403 Mascot Distance Hint Pill (🚶 65m away), POD2B-2404/2405 Automated Gate | v2.15.0 (20261205_1125): POD2B-HOTFIX-01 (P0-20261205-01 mascotCoStarId fix), POD2B-2501 1-Tap Weekend Walk Filter Chip (🚶 Weekend), POD2B-2502 1-Tap Zero-PII Spot Share Summary (📤 Share Spot), POD2B-2503/2504 Node VM initApp() E2E Gate
 // Module: backend/worker.js — Deployable Cloudflare Worker + Durable Object for SpotQuest 300m Zone Rooms, PingPods, Daily First-to-Snap Pulse & Live /health Diagnostics (Priya Nair 18 & Ronan Sterling-Kwan 15)
 // Free-Tier / <$50/mo Bootstrap Cap Compliant • 4-Hour Ephemeral TTL • Hardened HK/Intl Phone PII Filter • Zero Synthetic Bots
 
@@ -70,8 +70,8 @@ export class SpotQuestZoneRoom {
         JSON.stringify({
           ok: true,
           service: 'SpotQuestZoneRoom',
-          version: '2.1.0',
-          buildId: '20261128_1136',
+          version: '2.15.0',
+          buildId: '20261205_1125',
           peerCount: this.sessions.size,
           activeMessages: this.messages.length,
           zeroSyntheticData: true,
@@ -87,7 +87,7 @@ export class SpotQuestZoneRoom {
       );
     }
 
-    return new Response(JSON.stringify({ ok: true, service: 'SpotQuestZoneRoom', version: '2.1.0' }), {
+    return new Response(JSON.stringify({ ok: true, service: 'SpotQuestZoneRoom', version: '2.15.0' }), {
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });
   }
@@ -103,7 +103,7 @@ export default {
       return stub.fetch(request);
     }
     return new Response(
-      JSON.stringify({ ok: true, zoneId, version: '2.1.0', buildId: '20261128_1136', mode: 'stateless_healthcheck', zeroSyntheticData: true }),
+      JSON.stringify({ ok: true, zoneId, version: '2.15.0', buildId: '20261205_1125', mode: 'stateless_healthcheck', zeroSyntheticData: true }),
       { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } }
     );
   },

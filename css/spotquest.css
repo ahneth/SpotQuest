@@ -1,4 +1,4 @@
-/* Version: 2.1.0 | Last Modified: 2026-11-28 11:36 HKT | Build: 20261128_1136 */
+/* Version: 2.15.0 | Last Modified: 2026-12-03 23:20 HKT | Build: 20261205_1125 | v2.15.0 (20261205_1125): POD2B-2301 1-Tap Photo Retake Pill (🔄 Retake), POD2B-2302 Nearby Spots Summary Badge (📍 2 Parks • 1 Cafe • 1 Art), POD2B-2303 Mascot Vault Empty-State Prompt (Snap 1st Spot! + 📸 Snap Now), POD2B-2304/2305 Automated Gate | v2.15.0 (20261205_1125): POD2B-2401 1-Tap City Quick-Jump Chips (🇭🇰 HK, 🇯🇵 Tokyo, 🇺🇸 NYC, 🇬🇧 London), POD2B-2402 SpotCard Collectible Stamp Badge (🏅 Pip Stamp), POD2B-2403 Mascot Distance Hint Pill (🚶 65m away), POD2B-2404/2405 Automated Gate | v2.15.0 (20261205_1125): POD2B-HOTFIX-01 (P0-20261205-01 mascotCoStarId fix), POD2B-2501 1-Tap Weekend Walk Filter Chip (🚶 Weekend), POD2B-2502 1-Tap Zero-PII Spot Share Summary (📤 Share Spot), POD2B-2503/2504 Node VM initApp() E2E Gate */
 /* Module: css/spotquest.css — Full-Screen 60dvh Interactive OSM Map, Live Overpass <=200m POIs, Big Mission X/6 Progress Bar, Explorer Rank Recap Card & Passport (Elena Park 16) */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -619,4 +619,476 @@ html, body {
 }
 @media (prefers-reduced-motion: reduce) {
   .sq-mascot-avatar-ring { animation: none !important; }
+}
+
+
+/* POD2B-1201..1203: GPS Status Chip, Tap-Map / OSM Place Search Bar & Minimal-Word Progressive Drawers */
+.sq-gps-search-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+}
+.sq-gps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1.5px solid var(--accent-emerald);
+  color: var(--accent-emerald);
+  white-space: nowrap;
+}
+.sq-gps-chip.is-blocked {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+.sq-place-results-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 2px;
+}
+.sq-more-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+}
+.sq-map-viewport {
+  min-height: 60dvh;
+}
+#sqMapCanvas {
+  min-height: 60dvh;
+  cursor: crosshair;
+}
+
+
+/* POD2B-1302: 1-Tap Instant Snap Map Pin Popup Overlay */
+.sq-pin-popup-card {
+  position: absolute;
+  left: 14px;
+  bottom: 34px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(7, 11, 20, 0.94);
+  border: 2px solid var(--accent-emerald);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  max-width: calc(100% - 140px);
+}
+.sq-pin-popup-card[hidden] {
+  display: none !important;
+}
+
+
+/* POD2B-1401 & POD2B-1403: 1-Tap Recent Spots Bar & Walking-Range Pulse Badge */
+.sq-recent-spots-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(74, 222, 128, 0.38);
+}
+.sq-range-pulse-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: rgba(22, 163, 74, 0.22);
+  border: 1.5px solid var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+.sq-range-pulse-badge.is-far {
+  background: rgba(234, 179, 8, 0.18);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+
+/* POD2B-1501, POD2B-1502 & POD2B-1503: Favorite Spots Bar, Explorer Streak Badges & Offline/Live Sync Pill */
+.sq-fav-spots-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+}
+.sq-sync-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1.5px solid var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+.sq-sync-status-pill.is-live {
+  background: rgba(22, 163, 74, 0.22);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+.sq-mascot-badges-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.sq-mascot-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: var(--text-secondary);
+}
+.sq-mascot-badge-chip.is-unlocked {
+  background: rgba(250, 204, 21, 0.18);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+
+/* POD2B-1601, POD2B-1602 & POD2B-1603: 1-Tap Category Filter Chips, Floating Re-Center Button & Mascot Mini-Hint Pill */
+.sq-area-category-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+.sq-mascot-mini-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1.5px solid var(--accent-gold);
+  color: var(--accent-gold);
+}
+.sq-floating-recenter-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.65);
+}
+
+
+/* POD2B-1701, POD2B-1702 & POD2B-1703: Mascot Photo Frame Stickers, 1-Tap Walking Radius Toggle (100m/200m) & Live Map Pin Count Pill */
+.sq-mascot-frame-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+.sq-walking-radius-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.sq-live-pin-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1.5px solid var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+
+
+/* POD2B-1801, POD2B-1802 & POD2B-1803: Vault SpotCard Mascot Filter, 1-Tap Bearing Compass Pill & Quick-Clear Search Button */
+.sq-vault-mascot-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(7, 11, 20, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+.sq-bearing-compass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1.5px solid var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+.sq-quick-clear-search-btn {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+
+/* POD2B-1901, POD2B-1902 & POD2B-1903: 7-Day Spot Streak Mini-Dots, Proximity Chime Toggle & SpotCard Mascot Caption Pill */
+.sq-streak-mini-dots-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1.5px solid var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+.sq-spotcard-caption-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+
+/* POD2B-2001, POD2B-2002 & POD2B-2003: Vault Time-Window Filter Chips, 1-Tap Achievement Share Pill & Quick GPS Retry Chip */
+.sq-vault-time-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+.sq-gps-retry-btn.is-alert {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
+}
+
+
+/* POD2B-2101, POD2B-2102 & POD2B-2103: Nearby In-Range Pin Pulse Halo, 1-Tap Snap Confirmation Toast & Mascot Co-Star Quick-Tip Pill */
+@keyframes sqNearbyPinHaloPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.0);
+  }
+}
+.sq-nearby-pin-pulse-pill[aria-pressed="true"] {
+  border-color: var(--accent-emerald);
+  animation: sqNearbyPinHaloPulse 2.2s infinite ease-in-out;
+}
+.is-reduced-motion .sq-nearby-pin-pulse-pill[aria-pressed="true"] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-nearby-pin-pulse-pill[aria-pressed="true"] {
+    animation: none;
+  }
+}
+.sq-snap-confirm-toast-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(6, 78, 59, 0.92);
+  border: 1.5px solid var(--accent-emerald);
+  color: #ecfdf5;
+}
+.sq-snap-confirm-toast-text {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #a7f3d0;
+}
+
+
+/* POD2B-2201, POD2B-2202 & POD2B-2203: Preset Quick-Tag Pills, 1-Tap Map Zoom +/- Pills & Mascot Buddy Mood Badge */
+.sq-spotcard-quicktag-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+.sq-floating-map-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid var(--accent-cyan);
+}
+.sq-map-zoom-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+  padding: 0 4px;
+}
+.sq-mascot-buddy-mood-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1.5px solid var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+
+/* POD2B-2301, POD2B-2302 & POD2B-2303: v2.15.0 Nearby Summary Badge, 1-Tap Photo Retake Pill & Mascot Vault Empty-State Card */
+.sq-nearby-summary-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  white-space: nowrap;
+}
+
+.sq-retake-pill-btn {
+  min-height: 48px;
+  font-weight: 800;
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.sq-vault-empty-prompt-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px dashed rgba(250, 204, 21, 0.55);
+}
+
+.sq-vault-empty-prompt-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+
+/* POD2B-2401, POD2B-2402 & POD2B-2403: v2.15.0 1-Tap City Quick-Jump Chips, SpotCard Collectible Stamp Badge & Mascot Distance Hint Pill */
+.sq-city-quickjump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.sq-stamp-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  white-space: nowrap;
+}
+
+.sq-distance-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--accent-emerald);
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  white-space: nowrap;
 }
